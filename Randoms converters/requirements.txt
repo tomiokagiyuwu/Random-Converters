@@ -1,0 +1,26 @@
+# Core C/C++-backed PDF manipulation, rendering & structural repair (low CPU)
+pymupdf>=1.24.0
+pikepdf>=8.0.0
+pypdf>=4.0.0
+
+# Table extraction, streaming Excel export, Word & PowerPoint conversion
+xlsxwriter>=3.1.0
+openpyxl>=3.1.0
+pdfplumber>=0.11.0
+pdf2docx>=0.5.8
+python-pptx>=0.6.23
+
+# Fast image & array processing (headless OpenCV avoids GUI/Qt bloat)
+pillow>=10.0.0
+numpy>=1.26.0
+opencv-python-headless>=4.9.0
+
+# Printed OCR wrapper (requires Tesseract OCR binary for printed OCR)
+pytesseract>=0.3.10
+
+# Windows Microsoft Office COM automation (Word / Excel / PowerPoint)
+pywin32>=306; sys_platform == "win32"
+
+# Optional Handwritten AI OCR (installed via install.bat Option 2 with CPU-only PyTorch wheel):
+# torch>=2.1.0
+# transformers>=4.40.0

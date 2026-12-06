@@ -1,4 +1,148 @@
+# ============================================================
+# Secrets, credentials, certificates & private keys (CRUCIAL)
+# ============================================================
+.env
+.env.*
+!.env.example
+.envrc
+.secrets
+.secrets.*
+*.pem
+*.key
+*.pub
+*.pfx
+*.p12
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+secrets.json
+credentials.json
+service_account*.json
+*secret*.json
+*token*.json
+*.kdbx
+
+# ============================================================
+# Python bytecode, caches & test artifacts
+# ============================================================
 __pycache__/
 *.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+.eggs/
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+.venv-*/
+venv/
+env/
+ENV/
+
+# Build & packaging artifacts
+build/
+dist/
+*.egg-info/
+*.spec
+*.whl
+
+# ============================================================
+# AI / OCR model caches & weights
+# ============================================================
 .ocr_cache/
+.cache/
+.huggingface/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.ckpt
+
+# ============================================================
+# Generated toolkit reports, exports, temps & output folders
+# ============================================================
+output/
+outputs/
+exports/
+extracted/
+attachments/
+temp/
+tmp/
+batch_summary_*.txt
+*_comparison_report*.md
+*_search*.txt
+search_results*.txt
+*_toc*.txt
+*_links*.txt
+*_links*.csv
+*_forms*.json
+*.tmp
+*.tmp.*
 *.tmp.pdf
+*.tmp.docx
+*.mid.pdf
+
+# ============================================================
+# Private user documents, archives & media (prevent leaks)
+# ============================================================
+*.pdf
+*.doc
+*.docx
+*.rtf
+*.odt
+*.xls
+*.xlsx
+*.xlsm
+*.xlsb
+*.ods
+*.csv
+*.ppt
+*.pptx
+*.pps
+*.ppsx
+*.odp
+*.jpg
+*.jpeg
+*.jfif
+*.png
+*.webp
+*.bmp
+*.tif
+*.tiff
+*.gif
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.sqlite
+*.sqlite3
+*.db
+
+# Office lock/temp files & shortcuts
+~$*
+*.lnk
+
+# Logs, crash dumps, backups, OS & IDE junk
+*.log
+*.dmp
+*.bak
+*.orig
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
