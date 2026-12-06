@@ -7,10 +7,6 @@ import io
 import sys
 import time
 
-import numpy as np
-import pymupdf
-from PIL import Image, ImageOps
-
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -24,7 +20,11 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("numpy", "pymupdf", "PIL")
 
+import numpy as np
+import pymupdf
+from PIL import Image, ImageOps
 
 def prepare_signature_image(img_path: Path, *, remove_white_bg: bool = True, threshold: int = 230) -> tuple[bytes, int, int]:
     """Load a signature image, optionally knock out a white paper background, and trim empty edges."""

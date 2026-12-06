@@ -10,10 +10,6 @@ import sys
 import threading
 import time
 
-import pymupdf
-from PIL import Image, ImageChops
-
-Image.MAX_IMAGE_PIXELS = 500_000_000
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -27,6 +23,12 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf", "PIL")
+
+import pymupdf
+from PIL import Image, ImageChops
+
+Image.MAX_IMAGE_PIXELS = 500_000_000
 
 IMG_BATCH = 64
 FLUSH_REPLACED = 300

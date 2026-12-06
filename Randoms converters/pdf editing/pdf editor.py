@@ -6,8 +6,6 @@ import math
 import sys
 import time
 
-import pymupdf
-
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -21,6 +19,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
+
+import pymupdf
 
 COLORS = {
     "black": (0.0, 0.0, 0.0),

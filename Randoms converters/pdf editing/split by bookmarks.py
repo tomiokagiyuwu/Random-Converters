@@ -6,7 +6,6 @@ import re
 import sys
 import time
 
-import pymupdf
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -20,7 +19,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
 
+import pymupdf
 
 def _safe_filename(title: str) -> str:
     clean = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", title).strip(" .")

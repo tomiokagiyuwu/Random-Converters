@@ -9,10 +9,6 @@ import sys
 import threading
 import time
 
-import pikepdf
-import pymupdf
-from PIL import ImageCms
-
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -26,6 +22,11 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pikepdf", "pymupdf", "PIL")
+
+import pikepdf
+import pymupdf
+from PIL import ImageCms
 
 LEVELS = {
     "1b": (1, "B"),
@@ -154,10 +155,12 @@ def convert_to_pdfa(
                 scale = dpi / 72.0
                 mat = pymupdf.Matrix(scale, scale)
                 with pymupdf.open() as baked:
-                    for page in doc:
+                    for idx, page in enumerate(doc, 1):
                         pix = page.get_pixmap(matrix=mat, colorspace=pymupdf.csRGB, alpha=False)
                         new_pg = baked.new_page(width=page.rect.width, height=page.rect.height)
                         new_pg.insert_image(new_pg.rect, stream=pix.tobytes("jpeg", jpg_quality=92))
+                        if idx % 10 == 0:
+                            pymupdf.TOOLS.store_shrink(100)
                     baked.set_metadata(doc.metadata or {})
                     baked.save(str(mid), garbage=4, deflate=True, encryption=pymupdf.PDF_ENCRYPT_NONE)
             else:

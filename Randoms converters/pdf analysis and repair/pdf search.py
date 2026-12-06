@@ -6,11 +6,9 @@ from pathlib import Path
 import os
 import re
 import time
-
-import pymupdf
-
 import importlib.util
 import sys
+
 
 def _load_utils():
     key = "_pdftool_pdf_utils"
@@ -24,6 +22,10 @@ def _load_utils():
     return mod
 
 _u = _load_utils()
+_u.require_pkgs("pymupdf")
+
+import pymupdf
+
 collect_pdfs = _u.collect_pdfs
 confirm = _u.confirm
 print_progress = _u.print_progress

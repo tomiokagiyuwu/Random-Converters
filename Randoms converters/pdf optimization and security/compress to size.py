@@ -20,6 +20,7 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf", "PIL")
 
 # Ordered from highest quality to smallest output so we can binary-search quickly.
 PROFILES = [

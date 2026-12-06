@@ -6,8 +6,6 @@ import importlib.util
 import re
 import sys
 
-from docx import Document
-import openpyxl
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -21,6 +19,10 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("docx", "openpyxl")
+
+from docx import Document
+import openpyxl
 
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 

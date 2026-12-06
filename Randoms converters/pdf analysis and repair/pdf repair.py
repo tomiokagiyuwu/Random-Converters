@@ -5,13 +5,9 @@ from pathlib import Path
 import os
 import threading
 import time
-
-import pikepdf
-import pymupdf
-from pypdf import PdfReader, PdfWriter
-
 import importlib.util
 import sys
+
 
 def _load_utils():
     key = "_pdftool_pdf_utils"
@@ -25,6 +21,12 @@ def _load_utils():
     return mod
 
 _u = _load_utils()
+_u.require_pkgs("pikepdf", "pymupdf", "pypdf")
+
+import pikepdf
+import pymupdf
+from pypdf import PdfReader, PdfWriter
+
 collect_pdfs = _u.collect_pdfs
 prompt_dir = _u.prompt_dir
 prompt_output_file = _u.prompt_output_file

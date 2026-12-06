@@ -7,9 +7,6 @@ import sys
 import threading
 import time
 
-from PIL import Image
-import pymupdf
-import pytesseract
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -23,6 +20,11 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("PIL", "pymupdf", "pytesseract", "cv2", "numpy")
+
+from PIL import Image
+import pymupdf
+import pytesseract
 
 _ocr = utils.load_tool("ocr.py")
 

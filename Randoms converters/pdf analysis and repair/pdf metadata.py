@@ -2,11 +2,9 @@
 
 from pathlib import Path
 import time
-
-import pymupdf
-
 import importlib.util
 import sys
+
 
 def _load_utils():
     key = "_pdftool_pdf_utils"
@@ -20,6 +18,10 @@ def _load_utils():
     return mod
 
 _u = _load_utils()
+_u.require_pkgs("pymupdf")
+
+import pymupdf
+
 atomic_pdf_save = _u.atomic_pdf_save
 format_size = _u.format_size
 prompt_output_file = _u.prompt_output_file

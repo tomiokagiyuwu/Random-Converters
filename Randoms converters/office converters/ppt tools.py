@@ -7,9 +7,6 @@ import io
 import re
 import sys
 
-from PIL import Image, ImageOps
-from pptx import Presentation
-from pptx.util import Inches, Pt
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -23,6 +20,11 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("PIL", "pptx")
+
+from PIL import Image, ImageOps
+from pptx import Presentation
+from pptx.util import Inches, Pt
 
 PPTX_EXTS = (".pptx",)
 IMG_EXTS = (".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".tif", ".tiff")

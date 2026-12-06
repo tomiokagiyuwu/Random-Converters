@@ -59,6 +59,20 @@ BUILTIN_PRESETS: dict[str, tuple[str, list[dict]]] = {
 }
 
 
+OP_PKGS: dict[str, tuple[str, ...]] = {
+    "remove_blank": ("pymupdf", "numpy"),
+    "rotate": ("pymupdf",),
+    "crop": ("pymupdf",),
+    "watermark": ("pymupdf", "PIL"),
+    "header_footer": ("pymupdf",),
+    "searchable": ("PIL", "pymupdf", "pytesseract", "cv2", "numpy"),
+    "flatten": ("pymupdf",),
+    "sanitize": ("pymupdf",),
+    "compress": ("pymupdf", "PIL"),
+    "encrypt": ("pymupdf",),
+}
+
+
 def run_step(step: dict, src: Path, dst: Path) -> str:
     """Execute one pipeline step from src PDF -> dst PDF and return a short status note."""
     op = step.get("op", "")
@@ -146,6 +160,9 @@ def run_pipeline_on_pdf(src: Path, dst: Path, steps: list[dict]) -> list[str]:
     """Run all steps sequentially on src PDF using isolated temp intermediates, writing final output to dst."""
     if not steps:
         raise ValueError("Pipeline has no steps.")
+    needed = list(dict.fromkeys(pkg for step in steps for pkg in OP_PKGS.get(step.get("op", ""), ())))
+    if needed:
+        utils.require_pkgs(*needed)
     notes: list[str] = []
     dst.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="pdfpipe_") as td:

@@ -6,7 +6,6 @@ import statistics
 import sys
 import time
 
-import pymupdf
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -20,7 +19,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
 
+import pymupdf
 
 def detect_heading_toc(src: Path, max_entries: int = 200) -> list[list]:
     """Auto-detect [level, title, 1-based page] bookmarks from relative font sizes."""

@@ -6,8 +6,6 @@ import importlib.util
 import sys
 import time
 
-import pymupdf
-
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -21,6 +19,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf", "pdfplumber")
+
+import pymupdf
 
 extract_pdf_tables = utils.load_tool("pdf to excel.py").extract_pdf_tables
 collect_pdfs = utils.collect_pdfs

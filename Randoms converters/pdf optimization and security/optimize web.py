@@ -8,10 +8,6 @@ import sys
 import threading
 import time
 
-import pikepdf
-import pymupdf
-from PIL import Image, ImageOps
-
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -25,7 +21,11 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pikepdf", "pymupdf", "PIL")
 
+import pikepdf
+import pymupdf
+from PIL import Image, ImageOps
 
 def audit_pdf_size(src: Path) -> dict:
     """Estimate where the bytes inside a PDF are actually spent."""
@@ -198,7 +198,7 @@ def convert_pdf_color_mode(
     scale = dpi / 72.0
     mat = pymupdf.Matrix(scale, scale)
     with pymupdf.open(str(src)) as src_doc, pymupdf.open() as out_doc:
-        for page in src_doc:
+        for idx, page in enumerate(src_doc, 1):
             pix = page.get_pixmap(matrix=mat, colorspace=pymupdf.csGRAY, alpha=False)
             im = Image.frombytes("L", (pix.width, pix.height), pix.samples)
             buf = io.BytesIO()
@@ -208,6 +208,8 @@ def convert_pdf_color_mode(
                 bw.save(buf, format="PNG", optimize=True)
             else:
                 im.save(buf, format="JPEG", quality=quality, optimize=True)
+            if idx % 10 == 0:
+                pymupdf.TOOLS.store_shrink(100)
 
             new_pg = out_doc.new_page(width=page.rect.width, height=page.rect.height)
             new_pg.insert_image(new_pg.rect, stream=buf.getvalue())

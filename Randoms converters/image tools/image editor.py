@@ -7,9 +7,6 @@ import os
 import sys
 import threading
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
-
-Image.MAX_IMAGE_PIXELS = 500_000_000
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -23,6 +20,11 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("PIL", "numpy")
+
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+
+Image.MAX_IMAGE_PIXELS = 500_000_000
 
 EXTS = (".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".tif", ".tiff")
 FMT_MAP = {

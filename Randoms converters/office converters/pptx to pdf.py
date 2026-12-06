@@ -4,7 +4,6 @@ from pathlib import Path
 import importlib.util
 import sys
 
-import win32com.client as win32
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -18,6 +17,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("win32com")
+
+import win32com.client as win32
 
 EXTS = (".pptx", ".ppt", ".ppsx", ".pps", ".odp")
 

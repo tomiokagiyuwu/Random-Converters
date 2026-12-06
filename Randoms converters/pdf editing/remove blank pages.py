@@ -5,12 +5,9 @@ from pathlib import Path
 import os
 import threading
 import time
-
-import numpy as np
-import pymupdf
-
 import importlib.util
 import sys
+
 
 def _load_utils():
     key = "_pdftool_pdf_utils"
@@ -24,6 +21,11 @@ def _load_utils():
     return mod
 
 _u = _load_utils()
+_u.require_pkgs("numpy", "pymupdf")
+
+import numpy as np
+import pymupdf
+
 atomic_pdf_save = _u.atomic_pdf_save
 confirm = _u.confirm
 print_progress = _u.print_progress

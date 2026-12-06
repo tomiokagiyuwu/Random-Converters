@@ -1,5 +1,5 @@
 # ============================================================
-# Secrets, credentials, certificates & private keys (CRUCIAL)
+# Secrets, credentials, certificates, keys & passwords (CRUCIAL)
 # ============================================================
 .env
 .env.*
@@ -7,6 +7,11 @@
 .envrc
 .secrets
 .secrets.*
+.netrc
+.htpasswd
+.aws/
+.ssh/
+.gnupg/
 *.pem
 *.key
 *.pub
@@ -17,14 +22,30 @@
 *.der
 *.jks
 *.keystore
+*.ppk
+*.gpg
+*.asc
+*.ovpn
+*.rdp
+*.kdbx
+*.vault
 id_rsa
+id_rsa.*
 id_ed25519
+id_ed25519.*
 secrets.json
 credentials.json
 service_account*.json
 *secret*.json
 *token*.json
-*.kdbx
+*apikey*
+*api_key*
+*password*.txt
+*passwords*.txt
+*wordlist*.txt
+*.pass
+*.passwd
+*_pii_scrubbed*
 
 # ============================================================
 # Python bytecode, caches & test artifacts
@@ -46,6 +67,7 @@ pip-wheel-metadata/
 .venv/
 .venv-*/
 venv/
+venv-*/
 env/
 ENV/
 
@@ -79,14 +101,53 @@ extracted/
 attachments/
 temp/
 tmp/
+_processed/
+*_tiles/
+*_parts/
+*_favicons/
+*_txt/
 batch_summary_*.txt
 *_comparison_report*.md
 *_search*.txt
 search_results*.txt
 *_toc*.txt
+*_toc*.md
+*_toc*.json
 *_links*.txt
 *_links*.csv
 *_forms*.json
+*_fonts*.json
+*_fonts*.csv
+*_stats*.json
+*_stats*.csv
+*_matches*.json
+*_matches*.csv
+*_blocks*.json
+*_report*.html
+*_report*.json
+*_report*.csv
+*_diff*.html
+*_diff*.xlsx
+*_summary*.xlsx
+*_palette*.css
+*_palette*.json
+*_palette*.png
+*_cleaned.*
+*_deduped.*
+*_transcript.*
+*_synced.*
+favicon.ico
+favicon-*.png
+apple-touch-icon.png
+android-chrome-*.png
+favicon_tags.html
+checksums.*
+*.md5
+*.sha1
+*.sha256
+*.sha512
+*.part[0-9][0-9][0-9]
+*.split.json
 *.tmp
 *.tmp.*
 *.tmp.pdf
@@ -94,7 +155,7 @@ search_results*.txt
 *.mid.pdf
 
 # ============================================================
-# Private user documents, archives & media (prevent leaks)
+# Private user documents, structured data, archives & media
 # ============================================================
 *.pdf
 *.doc
@@ -107,11 +168,22 @@ search_results*.txt
 *.xlsb
 *.ods
 *.csv
+*.tsv
 *.ppt
 *.pptx
 *.pps
 *.ppsx
 *.odp
+*.txt
+!requirements.txt
+*.md
+!README.md
+*.html
+*.htm
+*.json
+*.xml
+*.srt
+*.vtt
 *.jpg
 *.jpeg
 *.jfif
@@ -121,11 +193,23 @@ search_results*.txt
 *.tif
 *.tiff
 *.gif
+*.ico
+*.svg
+*.heic
+*.heif
+*.avif
 *.zip
 *.7z
 *.rar
 *.tar
+*.tar.gz
+*.tgz
+*.tar.bz2
+*.tar.xz
 *.gz
+*.bz2
+*.xz
+*.zst
 *.sqlite
 *.sqlite3
 *.db

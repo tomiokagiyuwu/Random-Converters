@@ -22,6 +22,9 @@ pytesseract>=0.3.10
 # Windows Microsoft Office COM automation (Word / Excel / PowerPoint)
 pywin32>=306; sys_platform == "win32"
 
+# Optional QR code generator (prompted automatically if missing when generating QR codes):
+# qrcode>=7.4
+
 # Optional Handwritten AI OCR (installed via install.bat Option 2 with CPU-only PyTorch wheel):
 # torch>=2.1.0
 # transformers>=4.40.0

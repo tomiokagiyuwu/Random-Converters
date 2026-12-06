@@ -6,7 +6,6 @@ import re
 import sys
 import time
 
-import pymupdf
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -20,7 +19,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
 
+import pymupdf
 
 def _normalize_table(raw_rows: list[list]) -> list[list[str]]:
     rows = [
@@ -55,15 +56,18 @@ def extract_pdf_tables(
                 pass
 
             if not cleaned and mu_doc[idx].get_text("text").strip():
-                try:
-                    if plumber_pdf is None:
-                        import pdfplumber
-                        plumber_pdf = pdfplumber.open(str(src))
-                    for t in plumber_pdf.pages[idx].extract_tables() or []:
-                        if norm := _normalize_table(t):
-                            cleaned.append(norm)
-                except Exception:
+                if plumber_pdf is None and not utils.ensure_pkgs("pdfplumber"):
                     pass
+                else:
+                    try:
+                        if plumber_pdf is None:
+                            import pdfplumber
+                            plumber_pdf = pdfplumber.open(str(src))
+                        for t in plumber_pdf.pages[idx].extract_tables() or []:
+                            if norm := _normalize_table(t):
+                                cleaned.append(norm)
+                    except Exception:
+                        pass
 
             for t_idx, rows in enumerate(cleaned, 1):
                 tables.append((idx + 1, t_idx, rows))
@@ -132,6 +136,7 @@ def _write_xlsxwriter(out: Path, tables: list[tuple[int, int, list[list[str]]]],
 def pdf_to_excel(
     src: Path, out: Path, *, page_indices: list[int] | None = None, combine_sheets: bool = False, show_progress: bool = True
 ) -> int:
+    utils.require_pkgs("xlsxwriter", "pdfplumber")
     tables = extract_pdf_tables(src, page_indices, show_progress=show_progress)
     if not tables:
         return 0
@@ -159,6 +164,7 @@ def pdf_to_excel(
 
 
 def main():
+    utils.require_pkgs("xlsxwriter", "pdfplumber")
     print("\n=== PDF TO EXCEL ===\n1. Single PDF\n2. Entire folder\n3. Folder + subfolders")
     choice = input("Choose (1/2/3): ").strip()
 

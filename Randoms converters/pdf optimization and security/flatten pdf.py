@@ -9,7 +9,6 @@ import sys
 import threading
 import time
 
-import pymupdf
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -23,6 +22,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
+
+import pymupdf
 
 BATCH_SIZE = 32
 FLUSH_PAGES = 200

@@ -6,11 +6,6 @@ import os
 import sys
 import threading
 
-import cv2
-import numpy as np
-from PIL import Image, ImageOps
-
-Image.MAX_IMAGE_PIXELS = 500_000_000
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -24,6 +19,13 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("cv2", "numpy", "PIL")
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+Image.MAX_IMAGE_PIXELS = 500_000_000
 
 EXTS = (".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".tif", ".tiff")
 

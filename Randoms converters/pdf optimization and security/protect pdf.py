@@ -4,7 +4,6 @@ from pathlib import Path
 import importlib.util
 import sys
 
-import pymupdf
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -18,7 +17,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
 
+import pymupdf
 
 def lock_pdf(src: Path, dst: Path, pw: str) -> None:
     with pymupdf.open(str(src)) as doc:

@@ -4,13 +4,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import difflib
 import time
-
-import numpy as np
-from PIL import Image
-import pymupdf
-
 import importlib.util
 import sys
+
 
 def _load_utils():
     key = "_pdftool_pdf_utils"
@@ -24,6 +20,12 @@ def _load_utils():
     return mod
 
 _u = _load_utils()
+_u.require_pkgs("numpy", "PIL", "pymupdf")
+
+import numpy as np
+from PIL import Image
+import pymupdf
+
 confirm = _u.confirm
 print_progress = _u.print_progress
 prompt_output_file = _u.prompt_output_file

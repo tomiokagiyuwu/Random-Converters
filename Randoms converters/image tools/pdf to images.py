@@ -7,7 +7,6 @@ import sys
 import threading
 import time
 
-import pymupdf
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -21,7 +20,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
 
+import pymupdf
 
 def _save_pix(pix: pymupdf.Pixmap, dst: Path, fmt: str, quality: int) -> None:
     if fmt == "jpg":
@@ -37,6 +38,8 @@ def pdf_to_imgs(
     pdf: Path, out_dir: Path, fmt: str = "png", dpi: int = 300, quality: int = 90,
     *, skip_existing: bool = False, show_progress: bool = True,
 ) -> int:
+    if fmt == "webp":
+        utils.require_pkgs("PIL")
     out_dir.mkdir(parents=True, exist_ok=True)
     with pymupdf.open(str(pdf)) as probe:
         total = probe.page_count

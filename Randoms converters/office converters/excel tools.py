@@ -7,9 +7,6 @@ import json
 import re
 import sys
 
-import openpyxl
-from openpyxl.styles import Font
-from openpyxl.utils import get_column_letter
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -23,6 +20,11 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("openpyxl")
+
+import openpyxl
+from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 
 EXCEL_EXTS = (".xlsx", ".xlsm")
 TABULAR_EXTS = (".xlsx", ".xlsm", ".csv", ".tsv", ".json")

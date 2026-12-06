@@ -19,6 +19,7 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pdf2docx", "pymupdf")
 
 
 def pdf_to_word_file(src: Path, dst: Path) -> None:

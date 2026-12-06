@@ -6,13 +6,9 @@ import io
 import os
 import threading
 import time
-
-import pymupdf
-from pptx import Presentation
-from pptx.util import Inches
-
 import importlib.util
 import sys
+
 
 def _load_utils():
     key = "_pdftool_pdf_utils"
@@ -26,6 +22,12 @@ def _load_utils():
     return mod
 
 _u = _load_utils()
+_u.require_pkgs("pymupdf", "pptx")
+
+import pymupdf
+from pptx import Presentation
+from pptx.util import Inches
+
 collect_pdfs = _u.collect_pdfs
 optimal_workers = _u.optimal_workers
 parse_page_spec = _u.parse_page_spec

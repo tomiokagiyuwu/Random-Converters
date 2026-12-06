@@ -5,8 +5,6 @@ import importlib.util
 import sys
 import time
 
-import pymupdf
-
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -20,7 +18,9 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf")
 
+import pymupdf
 
 def interleave_pdfs(pdf_odd: Path, pdf_even: Path, dst: Path, *, reverse_second: bool = False) -> int:
     """Alternate pages from pdf_odd and pdf_even.

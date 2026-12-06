@@ -1,12 +1,28 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import argparse
+import importlib.util
 import os
 import re
 import shutil
 import sys
 import threading
 import time
+
+
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
+utils.require_pkgs("cv2", "numpy", "pymupdf", "pytesseract", "PIL")
 
 import cv2
 import numpy as np
@@ -58,6 +74,7 @@ def load_hw():
         if mdl is not None:
             return
         os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+        utils.require_pkgs("torch", "transformers")
         import torch
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
         from transformers.utils import logging

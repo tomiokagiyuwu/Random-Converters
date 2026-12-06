@@ -11,8 +11,6 @@ import sys
 import zipfile
 import xml.etree.ElementTree as ET
 
-import pymupdf
-from PIL import Image, ImageOps
 
 def _load_utils():
     if "_pdftool_pdf_utils" in sys.modules:
@@ -26,6 +24,10 @@ def _load_utils():
 
 
 utils = _load_utils()
+utils.require_pkgs("pymupdf", "PIL")
+
+import pymupdf
+from PIL import Image, ImageOps
 
 CATEGORY_MAP = {
     "PDFs": {".pdf"},

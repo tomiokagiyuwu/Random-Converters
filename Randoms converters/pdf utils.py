@@ -1,22 +1,153 @@
 """Shared terminal UI, path validation, batch execution, COM, and safe-save helpers."""
 
+from __future__ import annotations
+
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import gc
+import hashlib
+import importlib
 import importlib.util
 import os
 import queue
 import re
+import subprocess
 import sys
 import threading
 import time
+from typing import Any
 
 sys.dont_write_bytecode = True
 
-import pymupdf
-
 
 ROOT_DIR = Path(__file__).resolve().parent
+
+
+class MissingDependencyError(RuntimeError):
+    """Raised when a required library is not installed and the user declines installation."""
+
+
+PKGS: dict[str, str] = {
+    "win32com": "pywin32",
+    "pythoncom": "pywin32",
+    "pypdf": "pypdf",
+    "pymupdf": "pymupdf",
+    "fitz": "pymupdf",
+    "pikepdf": "pikepdf",
+    "pdfplumber": "pdfplumber",
+    "pdf2docx": "pdf2docx",
+    "xlsxwriter": "xlsxwriter",
+    "openpyxl": "openpyxl",
+    "docx": "python-docx",
+    "pptx": "python-pptx",
+    "PIL": "pillow",
+    "pytesseract": "pytesseract",
+    "cv2": "opencv-python-headless",
+    "numpy": "numpy",
+    "torch": "torch",
+    "transformers": "transformers",
+    "qrcode": "qrcode",
+}
+
+_PKG_LOCK = threading.Lock()
+_NATURAL_RE = re.compile(r"(\d+)")
+
+
+def hash_file(path: Path, algo: str = "sha256") -> str:
+    """Compute file digest using C-accelerated hashlib.file_digest (Python 3.11+) when available."""
+    with open(path, "rb") as f:
+        if hasattr(hashlib, "file_digest"):
+            return hashlib.file_digest(f, algo).hexdigest()
+        h = hashlib.new(algo)
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+        return h.hexdigest()
+
+
+def _install_packages(packages: list[str]) -> bool:
+    """Install pip packages, using the lightweight CPU wheel for torch when possible."""
+    regular = [p for p in packages if p != "torch"]
+    try:
+        if "torch" in packages:
+            print("Installing torch (CPU-only wheel)...")
+            rc = subprocess.call(
+                [
+                    sys.executable, "-m", "pip", "install", "--no-cache-dir",
+                    "torch", "--index-url", "https://download.pytorch.org/whl/cpu",
+                ]
+            )
+            if rc != 0:
+                print("CPU PyTorch index failed; falling back to default PyPI...")
+                subprocess.check_call([sys.executable, "-m", "pip", "install", "--no-cache-dir", "torch"])
+        if regular:
+            print(f"Installing {', '.join(regular)}...")
+            subprocess.check_call([sys.executable, "-m", "pip", "install", "--no-cache-dir", *regular])
+    except (subprocess.CalledProcessError, OSError) as exc:
+        print(f"Error: Failed to install package(s): {exc}")
+        return False
+    importlib.invalidate_caches()
+    return True
+
+
+def ensure_pkgs(*mods: str) -> bool:
+    """Check required modules; if any are missing, prompt y/n in terminal to install them."""
+    if not mods:
+        return True
+    with _PKG_LOCK:
+        missing_pkgs: list[str] = []
+        seen_pkgs: set[str] = set()
+        for mod in mods:
+            if mod in sys.modules and sys.modules[mod] is not None:
+                continue
+            if importlib.util.find_spec(mod) is None:
+                pkg = PKGS.get(mod, mod)
+                if pkg not in seen_pkgs:
+                    seen_pkgs.add(pkg)
+                    missing_pkgs.append(pkg)
+        if not missing_pkgs:
+            return True
+
+        if len(missing_pkgs) == 1:
+            print(f"\nRequired library '{missing_pkgs[0]}' is not installed yet.")
+            prompt = "Do you want to install it now? (y/n): "
+        else:
+            print(f"\nRequired libraries are not installed yet: {', '.join(missing_pkgs)}")
+            prompt = "Do you want to install them now? (y/n): "
+
+        try:
+            ans = input(prompt).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print("\nInstallation cancelled.")
+            return False
+
+        if ans not in ("y", "yes"):
+            print("Installation cancelled. Cannot run without the required library.")
+            return False
+
+        if not _install_packages(missing_pkgs):
+            return False
+
+        still_missing = list(dict.fromkeys(PKGS.get(m, m) for m in mods if importlib.util.find_spec(m) is None))
+        if still_missing:
+            print(f"Error: Still unable to import after installation: {', '.join(still_missing)}")
+            return False
+
+        print("Installation complete!\n")
+        return True
+
+
+def require_pkgs(*mods: str) -> None:
+    """Ensure required libraries exist, exiting cleanly if run directly or raising MissingDependencyError."""
+    if ensure_pkgs(*mods):
+        return
+    try:
+        caller_name = sys._getframe(1).f_globals.get("__name__")
+    except Exception:
+        caller_name = None
+    if caller_name == "__main__":
+        raise SystemExit(1)
+    missing = list(dict.fromkeys(PKGS.get(m, m) for m in mods if importlib.util.find_spec(m) is None))
+    raise MissingDependencyError(f"Missing required library: {', '.join(missing) or ', '.join(mods)}")
 
 
 def load_tool(filename: str):
@@ -36,7 +167,11 @@ def load_tool(filename: str):
     spec = importlib.util.spec_from_file_location(key, str(path))
     mod = importlib.util.module_from_spec(spec)
     sys.modules[key] = mod
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(key, None)
+        raise
     return mod
 
 
@@ -48,7 +183,7 @@ def optimal_workers(task_count: int = 1, cap: int = 6) -> int:
 
 def natural_key(path: Path, root: Path | None = None):
     parts = path.relative_to(root).parts if root else (path.name,)
-    return [[int(c) if c.isdigit() else c for c in re.split(r"(\d+)", p.lower())] for p in parts]
+    return [[int(c) if c.isdigit() else c for c in _NATURAL_RE.split(p.lower())] for p in parts]
 
 
 def is_inside(path: Path, parent: Path) -> bool:
@@ -187,24 +322,45 @@ def collect_files(
     exclude_dir: Path | None = None,
     exclude_file: Path | None = None,
 ) -> list[Path]:
+    ext_set = frozenset(e.lower() for e in exts)
     out_skip = exclude_dir.resolve() if (
         exclude_dir is not None and exclude_dir.resolve() != folder.resolve() and is_inside(exclude_dir, folder)
     ) else None
     ex_file = exclude_file.resolve() if exclude_file is not None else None
-    it = folder.rglob("*") if recursive else folder.iterdir()
-    return sorted(
-        (
-            f for f in it
-            if f.is_file()
-            and f.suffix.lower() in exts
-            and not f.name.startswith((".", "~$"))
-            and ".tmp." not in f.name.lower()
-            and ".mid." not in f.name.lower()
-            and (ex_file is None or f.resolve() != ex_file)
-            and (out_skip is None or out_skip not in f.resolve().parents)
-        ),
-        key=lambda f: natural_key(f, folder),
-    )
+    found: list[Path] = []
+
+    def _scan(cur: Path) -> None:
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    name = entry.name
+                    if name.startswith((".", "~$")):
+                        continue
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if recursive:
+                                sub = Path(entry.path)
+                                if out_skip is None or sub.resolve() != out_skip:
+                                    _scan(sub)
+                        elif entry.is_file(follow_symlinks=False):
+                            low = name.lower()
+                            dot = low.rfind(".")
+                            if dot < 0 or low[dot:] not in ext_set:
+                                continue
+                            if ".tmp." in low or ".mid." in low:
+                                continue
+                            p = Path(entry.path)
+                            if ex_file is not None and p.resolve() == ex_file:
+                                continue
+                            found.append(p)
+                    except OSError:
+                        continue
+        except OSError:
+            return
+
+    _scan(folder)
+    found.sort(key=lambda f: natural_key(f, folder))
+    return found
 
 
 def collect_pdfs(folder: Path, *, recursive: bool = False, exclude_dir: Path | None = None) -> list[Path]:
@@ -261,14 +417,19 @@ def prompt_file_jobs(
     return None
 
 
-def atomic_pdf_save(doc: pymupdf.Document, dst: Path, **save_kwargs) -> None:
+def atomic_pdf_save(doc: Any, dst: Path, **save_kwargs) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(f".{dst.stem}_{os.getpid()}_{threading.get_ident()}.tmp.pdf")
     try:
         doc.save(str(tmp), **save_kwargs)
         tmp.replace(dst)
     finally:
-        pymupdf.TOOLS.store_shrink(100)
+        pymupdf_mod = sys.modules.get("pymupdf")
+        if pymupdf_mod is not None:
+            try:
+                pymupdf_mod.TOOLS.store_shrink(100)
+            except Exception:
+                pass
         if tmp.exists():
             try:
                 tmp.unlink()
@@ -333,7 +494,12 @@ def run_parallel_jobs(
                 if idx % 5 == 0 or idx == total:
                     print_progress(verb, idx, total, t0, unit=unit)
             if shrink_mupdf:
-                pymupdf.TOOLS.store_shrink(100)
+                pymupdf_mod = sys.modules.get("pymupdf")
+                if pymupdf_mod is not None:
+                    try:
+                        pymupdf_mod.TOOLS.store_shrink(100)
+                    except Exception:
+                        pass
     if total > 0:
         print()
     return ok, resumed, failed, time.perf_counter() - t0
@@ -349,6 +515,7 @@ def run_com_batch(
     max_workers: int = 3,
     restart_every: int = 50,
 ) -> None:
+    require_pkgs("pythoncom")
     import pythoncom
 
     skip_ex = len(jobs) > 1 and confirm("Skip existing outputs?", default=False)

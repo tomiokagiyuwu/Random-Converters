@@ -33,6 +33,16 @@ ACTIONS = {
     "7": ("office_to_pdf", "Auto-Convert Office Docs (Word/Excel/PPT) -> PDF", OFFICE_EXTS),
 }
 
+ACTION_PKGS: dict[str, tuple[str, ...]] = {
+    "compress_pdf": ("pymupdf", "PIL"),
+    "sanitize_pdf": ("pymupdf",),
+    "searchable_pdf": ("PIL", "pymupdf", "pytesseract", "cv2", "numpy"),
+    "image_to_pdf": ("pymupdf", "PIL"),
+    "scan_to_pdf": ("cv2", "numpy", "PIL", "pymupdf"),
+    "image_convert": ("PIL",),
+    "office_to_pdf": ("win32com", "pythoncom"),
+}
+
 
 def _file_is_stable(path: Path, wait_sec: float = 0.6) -> bool:
     """Confirm the file is no longer being written before processing it."""
@@ -116,6 +126,7 @@ def process_one_watched_file(
         return dst
 
     if action == "office_to_pdf":
+        utils.require_pkgs("win32com", "pythoncom")
         import pythoncom
 
         ext = src.suffix.lower()
@@ -158,6 +169,7 @@ def run_watch_loop(
     max_cycles: int | None = None,
 ) -> dict:
     """Continuously watch watch_dir for matching files until Ctrl+C (or max_cycles for testing)."""
+    utils.require_pkgs(*ACTION_PKGS.get(action, ()))
     watch_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     archive_dir = watch_dir / "_processed"
