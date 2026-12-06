@@ -1,9 +1,13 @@
-"""Universal PDF & Document Toolkit — unified terminal launcher."""
+# Main terminal launcher for the PDF, Image, Office, and Automation toolkit.
 
-from pathlib import Path
+import gc
 import importlib.util
+from pathlib import Path
 import subprocess
 import sys
+
+# Avoid littering every tool folder with __pycache__ directories
+sys.dont_write_bytecode = True
 
 PKGS = {
     "win32com": "pywin32",
@@ -14,6 +18,7 @@ PKGS = {
     "pdf2docx": "pdf2docx",
     "xlsxwriter": "xlsxwriter",
     "openpyxl": "openpyxl",
+    "docx": "python-docx",
     "pptx": "python-pptx",
     "PIL": "pillow",
     "pytesseract": "pytesseract",
@@ -28,7 +33,7 @@ def ensure_pkgs(*mods: str) -> None:
     missing = [PKGS[m] for m in mods if importlib.util.find_spec(m) is None]
     if missing:
         print("Installing missing libraries:", ", ".join(missing))
-        subprocess.check_call([sys.executable, "-m", "pip", "install", *missing])
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "--no-cache-dir", *missing])
 
 
 def _launch(rel_path: str, *req_pkgs: str) -> None:
@@ -38,6 +43,7 @@ def _launch(rel_path: str, *req_pkgs: str) -> None:
         return
     if req_pkgs:
         ensure_pkgs(*req_pkgs)
+
     key = "_pdftool_" + path.stem.replace(" ", "_")
     mod = sys.modules.get(key)
     if mod is None:
@@ -49,7 +55,9 @@ def _launch(rel_path: str, *req_pkgs: str) -> None:
 
 
 def _tool(filename: str, *req_pkgs: str):
-    return lambda: _launch(filename, *req_pkgs)
+    def runner():
+        _launch(filename, *req_pkgs)
+    return runner
 
 
 def _safe_run(fn) -> None:
@@ -59,19 +67,28 @@ def _safe_run(fn) -> None:
         print("\nOperation interrupted by user.")
     except EOFError:
         raise
-    except Exception as e:
-        print(f"\nUnexpected error: {e}")
+    except Exception as exc:
+        print(f"\nUnexpected error: {exc}")
+    finally:
+        # Release PyMuPDF's internal image/font cache and Python objects after each tool run
+        pymupdf_mod = sys.modules.get("pymupdf")
+        if pymupdf_mod is not None:
+            try:
+                pymupdf_mod.TOOLS.store_shrink(100)
+            except Exception:
+                pass
+        gc.collect()
 
 
 def _run_submenu(title: str, items: list[tuple[str, object]]) -> None:
     while True:
-        print("\n" + "=" * 46)
+        print("\n" + "=" * 50)
         print(f"  {title}")
-        print("=" * 46)
+        print("=" * 50)
         for idx, (label, _) in enumerate(items, 1):
-            print(f"{idx}. {label}")
-        print("0. Back to Main Menu")
-        print("=" * 46)
+            print(f"{idx:2d}. {label}")
+        print(" 0. Back to Main Menu")
+        print("=" * 50)
 
         choice = input("Select option: ").strip()
         if choice == "0":
@@ -84,10 +101,12 @@ def _run_submenu(title: str, items: list[tuple[str, object]]) -> None:
 
 
 def main() -> None:
+    # Conversion tools
     word_to_pdf = _tool("office converters/word to pdf.py", "win32com")
     ppt_to_pdf = _tool("office converters/pptx to pdf.py", "win32com")
     excel_to_pdf = _tool("office converters/excel to pdf.py", "win32com")
     images_to_pdf = _tool("image tools/jpg to pdf.py", "pymupdf", "PIL")
+    html_to_pdf = _tool("office converters/html to pdf.py", "pymupdf")
     text_to_pdf = _tool("text and ocr/text to pdf.py", "pymupdf")
     pdf_to_images = _tool("image tools/pdf to images.py", "pymupdf")
     pdf_to_word = _tool("office converters/pdf to word.py", "pdf2docx", "pymupdf")
@@ -97,6 +116,7 @@ def main() -> None:
     pdf_to_csv = _tool("office converters/pdf to csv.py", "pymupdf", "pdfplumber")
     extract_images = _tool("image tools/extract images.py", "pymupdf")
 
+    # PDF editing tools
     merge_pdfs = _tool("pdf editing/merge pdf.py", "pymupdf")
     split_pdf = _tool("pdf editing/split pdf.py", "pymupdf")
     rotate_pdf = _tool("pdf editing/rotate pdf.py", "pymupdf")
@@ -104,7 +124,9 @@ def main() -> None:
     delete_pages = _tool("pdf editing/delete pages.py", "pymupdf")
     extract_pages = _tool("pdf editing/extract pages.py", "pymupdf")
     remove_blank_pages = _tool("pdf editing/remove blank pages.py", "pymupdf", "numpy")
-    watermark_pdf = _tool("pdf editing/watermark pdf.py", "pymupdf")
+    watermark_pdf = _tool("pdf editing/watermark pdf.py", "pymupdf", "PIL")
+    page_numbers = _tool("pdf editing/page numbers.py", "pymupdf")
+    pdf_editor = _tool("pdf editing/pdf editor.py", "pymupdf")
     edit_pages = _tool("pdf editing/edit pages.py", "pymupdf", "numpy")
     crop_pdf = _tool("pdf editing/crop pdf.py", "pymupdf")
     nup_pdf = _tool("pdf editing/nup pdf.py", "pymupdf")
@@ -113,16 +135,40 @@ def main() -> None:
     add_header_footer = _tool("pdf editing/add header footer.py", "pymupdf")
     overlay_pdf = _tool("pdf editing/overlay pdf.py", "pymupdf")
     pdf_forms = _tool("pdf editing/pdf forms.py", "pymupdf")
+    resize_pages = _tool("pdf editing/resize pages.py", "pymupdf")
+    interleave_insert = _tool("pdf editing/interleave insert.py", "pymupdf")
+    annotate_pdf = _tool("pdf editing/annotate pdf.py", "pymupdf")
+    booklet_pdf = _tool("pdf editing/booklet pdf.py", "pymupdf")
 
+    # PDF security and optimization
     protect_pdf = _tool("pdf optimization and security/protect pdf.py", "pymupdf")
+    pdf_permissions = _tool("pdf optimization and security/pdf permissions.py", "pymupdf")
+    pdf_sign = _tool("pdf optimization and security/pdf sign.py", "pymupdf", "PIL", "numpy")
     redact_pdf = _tool("pdf optimization and security/redact pdf.py", "pymupdf")
     sanitize_pdf = _tool("pdf optimization and security/sanitize pdf.py", "pymupdf")
     flatten_pdf = _tool("pdf optimization and security/flatten pdf.py", "pymupdf")
     compress_pdf = _tool("pdf optimization and security/compress pdf.py", "pymupdf", "PIL")
+    compress_to_size = _tool("pdf optimization and security/compress to size.py", "pymupdf", "PIL")
+    optimize_web = _tool("pdf optimization and security/optimize web.py", "pymupdf", "pikepdf", "PIL")
+    pdf_to_pdfa = _tool("pdf optimization and security/pdf to pdfa.py", "pymupdf", "pikepdf", "PIL")
+
+    # OCR and image tools
     ocr_text = _tool("text and ocr/ocr.py", "pymupdf", "PIL", "pytesseract", "cv2", "numpy")
     searchable_pdf = _tool("text and ocr/searchable pdf.py", "pymupdf", "PIL", "pytesseract")
     image_converter = _tool("image tools/image converter.py", "PIL")
+    image_editor = _tool("image tools/image editor.py", "PIL", "numpy")
+    document_scanner = _tool("image tools/document scanner.py", "PIL", "cv2", "numpy", "pymupdf")
+    image_collage = _tool("image tools/image collage.py", "PIL")
+    image_metadata = _tool("image tools/image metadata.py", "PIL", "numpy")
 
+    # Office tools
+    excel_tools = _tool("office converters/excel tools.py", "openpyxl")
+    word_tools = _tool("office converters/word tools.py", "docx")
+    ppt_tools = _tool("office converters/ppt tools.py", "pptx", "PIL")
+    mail_merge = _tool("office converters/mail merge.py", "docx", "openpyxl")
+    office_metadata = _tool("office converters/office metadata.py")
+
+    # Analysis and repair
     pdf_info = _tool("pdf analysis and repair/pdf info.py", "pymupdf")
     pdf_metadata = _tool("pdf analysis and repair/pdf metadata.py", "pymupdf")
     pdf_compare = _tool("pdf analysis and repair/pdf compare.py", "pymupdf", "numpy", "PIL")
@@ -130,9 +176,15 @@ def main() -> None:
     pdf_links = _tool("pdf analysis and repair/pdf links.py", "pymupdf")
     pdf_attachments = _tool("pdf analysis and repair/pdf attachments.py", "pymupdf")
     pdf_repair = _tool("pdf analysis and repair/pdf repair.py", "pymupdf", "pikepdf", "pypdf")
+
+    # Automation
     batch_processor = _tool(
         "automation/batch processor.py", "pymupdf", "pikepdf", "pypdf", "pdfplumber", "xlsxwriter", "pptx", "PIL"
     )
+    pipeline_runner = _tool("automation/pipeline runner.py", "pymupdf", "PIL", "numpy")
+    watch_folder = _tool("automation/watch folder.py", "pymupdf", "PIL", "cv2", "numpy")
+    smart_rename = _tool("automation/smart rename organize.py", "pymupdf", "PIL")
+    clean_cache = _tool("automation/clean cache.py")
 
     menus = {
         "1": ("PDF CONVERSION", [
@@ -140,7 +192,10 @@ def main() -> None:
             ("PowerPoint to PDF", ppt_to_pdf),
             ("Excel to PDF", excel_to_pdf),
             ("Images to PDF", images_to_pdf),
+            ("HTML / Webpage URL to PDF", html_to_pdf),
             ("Text / Markdown / HTML to PDF", text_to_pdf),
+            ("Scan to PDF (Deskew, Crop & Enhance)", document_scanner),
+            ("PDF to PDF/A (Archival 1b/2b/3b & Validator)", pdf_to_pdfa),
             ("PDF to Images", pdf_to_images),
             ("PDF to Word", pdf_to_word),
             ("PDF to Excel (Tables)", pdf_to_excel),
@@ -151,31 +206,43 @@ def main() -> None:
         ]),
         "2": ("PDF EDITING", [
             ("Merge PDFs", merge_pdfs),
-            ("Split / Extract PDF (All-in-One)", split_pdf),
+            ("Split / Extract PDF (Chunks, Ranges & By File Size)", split_pdf),
             ("Rotate PDF", rotate_pdf),
             ("Reorder Pages", reorder_pages),
             ("Delete Pages", delete_pages),
             ("Extract Pages", extract_pages),
             ("Remove Blank Pages", remove_blank_pages),
+            ("Resize Pages / Standardize Paper Size / Add Margins", resize_pages),
+            ("Interleave, Insert, Reverse & Duplicate Pages", interleave_insert),
             ("Crop Margins / Split 2-Up Spreads", crop_pdf),
             ("N-Up Pages Per Sheet (2/4/6/9-in-1)", nup_pdf),
+            ("Booklet Imposition & Poster Tile Splitter", booklet_pdf),
             ("Bookmarks / Table of Contents", pdf_bookmarks),
             ("Split PDF by Bookmarks / Chapters", split_by_bookmarks),
             ("Overlay / Letterhead / Background PDF", overlay_pdf),
+            ("Edit PDF Content (Add Text, Images, Shapes & Whiteout)", pdf_editor),
+            ("PDF Annotations, Auto-Highlighter & Rubber Stamps", annotate_pdf),
             ("PDF Forms (Inspect, Fill & JSON)", pdf_forms),
+            ("Add Page Numbers (Facing Pages, Skip Cover, Roman)", page_numbers),
             ("Custom Headers, Footers & Bates", add_header_footer),
-            ("Watermark & Page Numbers", watermark_pdf),
+            ("Watermark PDF (Text / Image / Tiled / Layer)", watermark_pdf),
             ("Edit PDF Pages (All-in-One)", edit_pages),
         ]),
         "3": ("PDF SECURITY", [
             ("Encrypt / Decrypt PDF", protect_pdf),
+            ("Granular PDF Permissions & Security Auditor", pdf_permissions),
+            ("Visual Signature & Initials Stamper", pdf_sign),
             ("Permanent PDF Redaction", redact_pdf),
             ("Privacy Sanitizer (Strip Metadata & Scripts)", sanitize_pdf),
             ("Flatten Forms / Rasterize PDF", flatten_pdf),
         ]),
-        "4": ("PDF COMPRESSION", [
-            ("Compress PDF", compress_pdf),
+        "4": ("PDF COMPRESSION & OPTIMIZATION", [
+            ("Compress PDF (Presets)", compress_pdf),
+            ("Target File-Size Compressor (e.g. Under 2 MB)", compress_to_size),
+            ("Web Optimizer (Linearize, Grayscale/B&W & Size Audit)", optimize_web),
+            ("PDF to PDF/A (Archival 1b/2b/3b & Validator)", pdf_to_pdfa),
             ("Flatten / Bake PDF", flatten_pdf),
+            ("Privacy Sanitizer (Strip Metadata & Unused Data)", sanitize_pdf),
         ]),
         "5": ("OCR AND TEXT EXTRACTION", [
             ("OCR (PDF / Images to Text)", ocr_text),
@@ -185,12 +252,17 @@ def main() -> None:
         ]),
         "6": ("IMAGE PROCESSING", [
             ("Image Converter & Compressor", image_converter),
+            ("Batch Image Editor (Resize, Crop, Watermark, Filters)", image_editor),
+            ("Document Scanner & Enhancer (Deskew, Shadow Removal, B&W)", document_scanner),
+            ("Image Collage, Contact Sheet, Stitcher & GIF/WebP Maker", image_collage),
+            ("Image Metadata / EXIF Stripper & Visual Duplicate Finder", image_metadata),
             ("Images to PDF", images_to_pdf),
             ("PDF to Images", pdf_to_images),
             ("Extract Images from PDF", extract_images),
         ]),
         "7": ("PDF ANALYSIS AND MAINTENANCE", [
             ("PDF Inspector & Analyzer", pdf_info),
+            ("PDF Size Breakdown Audit", optimize_web),
             ("Metadata Editor", pdf_metadata),
             ("PDF Comparison (Text & Visual)", pdf_compare),
             ("Extract Hyperlinks & URLs", pdf_links),
@@ -199,9 +271,26 @@ def main() -> None:
             ("PDF Search", pdf_search),
             ("PDF Repair", pdf_repair),
         ]),
+        "8": ("OFFICE DOCUMENT TOOLS", [
+            ("Word (.docx) Toolkit (Merge, MD/HTML, Find & Replace)", word_tools),
+            ("Excel & CSV Toolkit (Merge, Split, Convert, Clean & Dedupe)", excel_tools),
+            ("PowerPoint (.pptx) Toolkit (Images->Deck, Merge, Notes, Replace)", ppt_tools),
+            ("Word Mail Merge Generator (CSV/Excel + Template -> DOCX/PDF)", mail_merge),
+            ("Office Metadata Cleaner & Embedded Media Extractor", office_metadata),
+            ("Word to PDF", word_to_pdf),
+            ("Excel to PDF", excel_to_pdf),
+            ("PowerPoint to PDF", ppt_to_pdf),
+        ]),
+        "9": ("AUTOMATION & BATCH PROCESSING", [
+            ("Batch Processor (All-in-One Folder Operations)", batch_processor),
+            ("Multi-Step PDF Pipeline Runner (Presets & JSON Recipes)", pipeline_runner),
+            ("Folder Watcher (Hot-Folder Auto-Processor)", watch_folder),
+            ("Smart File Renamer, Organizer & Duplicate Cleaner", smart_rename),
+            ("Toolkit Cache Cleaner (Pycache, Temps & OCR Cache)", clean_cache),
+        ]),
     }
 
-    # Deduplicated flat index for quick keyword jump from main menu
+    # Flat deduplicated list used for keyword search right from the main prompt
     all_tools: list[tuple[str, object]] = []
     seen_labels: set[str] = set()
     for _, items in menus.values():
@@ -209,40 +298,34 @@ def main() -> None:
             if lbl not in seen_labels:
                 seen_labels.add(lbl)
                 all_tools.append((lbl, fn))
-    all_tools.append(("Batch Processor", batch_processor))
 
     while True:
-        print("\n" + "=" * 50)
-        print("       UNIVERSAL PDF & DOCUMENT TOOLKIT")
-        print("=" * 50)
-        print(f"1. PDF Conversion                 ({len(menus['1'][1])} tools)")
-        print(f"2. PDF Editing                    ({len(menus['2'][1])} tools)")
-        print(f"3. PDF Security                   ({len(menus['3'][1])} tools)")
-        print(f"4. PDF Compression                ({len(menus['4'][1])} tools)")
-        print(f"5. OCR and Text Extraction        ({len(menus['5'][1])} tools)")
-        print(f"6. Image Processing               ({len(menus['6'][1])} tools)")
-        print(f"7. PDF Analysis and Maintenance   ({len(menus['7'][1])} tools)")
-        print("8. Batch Processing               (All-in-One)")
-        print("9. Exit")
-        print("=" * 50)
+        print("\n" + "=" * 54)
+        print("         UNIVERSAL PDF & DOCUMENT TOOLKIT")
+        print("=" * 54)
+        print(f" 1. PDF Conversion                 ({len(menus['1'][1])} tools)")
+        print(f" 2. PDF Editing                    ({len(menus['2'][1])} tools)")
+        print(f" 3. PDF Security                   ({len(menus['3'][1])} tools)")
+        print(f" 4. PDF Compression & Optimization ({len(menus['4'][1])} tools)")
+        print(f" 5. OCR and Text Extraction        ({len(menus['5'][1])} tools)")
+        print(f" 6. Image Processing               ({len(menus['6'][1])} tools)")
+        print(f" 7. PDF Analysis and Maintenance   ({len(menus['7'][1])} tools)")
+        print(f" 8. Office Document Tools          ({len(menus['8'][1])} tools)")
+        print(f" 9. Automation & Batch Processing  ({len(menus['9'][1])} tools)")
+        print("10. Exit")
+        print("=" * 54)
 
         try:
-            choice = input("Select category (1-9) or type a tool name: ").strip()
+            choice = input("Select category (1-10) or type a tool name: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nGoodbye!")
             break
 
-        if choice == "9":
+        if choice in ("10", "0", "q", "quit", "exit"):
             print("Goodbye!")
             break
-        if choice == "8":
-            try:
-                _safe_run(batch_processor)
-                input("\nPress Enter to return to main menu...")
-            except EOFError:
-                print("\nGoodbye!")
-                break
-        elif choice in menus:
+
+        if choice in menus:
             try:
                 _run_submenu(*menus[choice])
             except EOFError:
@@ -252,7 +335,7 @@ def main() -> None:
             q = choice.lower()
             hits = [(lbl, fn) for lbl, fn in all_tools if q in lbl.lower()]
             if not hits:
-                print(f"No tools matching '{choice}'. Enter 1-9 or another keyword.")
+                print(f"No tools matching '{choice}'. Enter 1-10 or another keyword.")
             elif len(hits) == 1:
                 try:
                     _safe_run(hits[0][1])
@@ -267,7 +350,7 @@ def main() -> None:
                     print("\nGoodbye!")
                     break
         else:
-            print("Invalid selection. Please enter a number from 1 to 9.")
+            print("Invalid selection. Please enter a number from 1 to 10.")
 
 
 if __name__ == "__main__":

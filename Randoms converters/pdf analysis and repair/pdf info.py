@@ -6,11 +6,18 @@ import sys
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def inspect_pdf(src: Path) -> dict:
@@ -71,7 +78,7 @@ def print_info(info: dict) -> None:
     print("\n" + "=" * 54)
     print(f"  PDF INSPECTOR: {info['file']}")
     print("=" * 54)
-    print(f"  File size     : {_u.format_size(info['size'])}")
+    print(f"  File size     : {utils.format_size(info['size'])}")
     if info.get("status"):
         print(f"  Status        : {info['status']}")
         print("=" * 54)
@@ -103,7 +110,7 @@ def main():
     choice = input("Choose (1/2/3): ").strip()
 
     if choice == "1":
-        src = _u.prompt_pdf("PDF file path: ")
+        src = utils.prompt_pdf("PDF file path: ")
         if not src:
             return
         try:
@@ -116,10 +123,10 @@ def main():
         print("Invalid choice.")
         return
 
-    src_dir = _u.prompt_dir("Source folder: ")
+    src_dir = utils.prompt_dir("Source folder: ")
     if not src_dir:
         return
-    pdfs = _u.collect_pdfs(src_dir, recursive=(choice == "3"))
+    pdfs = utils.collect_pdfs(src_dir, recursive=(choice == "3"))
     if not pdfs:
         print("No PDF files found.")
         return
@@ -133,11 +140,11 @@ def main():
             tot_pg += i["pages"]
             tot_sz += i["size"]
             lbl = i.get("status") or i["doc_type"]
-            print(f"{f.name[:33]:<34} {i['pages']:>6} {_u.format_size(i['size']):>10} {i.get('images', 0):>5}  {lbl}")
+            print(f"{f.name[:33]:<34} {i['pages']:>6} {utils.format_size(i['size']):>10} {i.get('images', 0):>5}  {lbl}")
         except Exception as e:
             print(f"{f.name[:33]:<34}  ERROR: {e}")
     print("-" * 80)
-    print(f"Total: {len(pdfs)} PDF(s), {tot_pg} page(s), {_u.format_size(tot_sz)}")
+    print(f"Total: {len(pdfs)} PDF(s), {tot_pg} page(s), {utils.format_size(tot_sz)}")
 
 
 if __name__ == "__main__":

@@ -8,11 +8,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def _expand(tpl: str, *, page: int, total: int, filename: str, bates_prefix: str, bates_num: int) -> str:
@@ -51,16 +58,21 @@ def add_header_footer(
                     continue
                 txt = _expand(tpl, **ctx)
                 w = pymupdf.get_text_length(txt, fontname="helv", fontsize=font_size)
-                x = margin if align == "left" else ((r.width - w) / 2.0 if align == "center" else r.width - w - margin)
+                if align == "left":
+                    x = margin
+                elif align == "center":
+                    x = (r.width - w) / 2.0
+                else:
+                    x = r.width - w - margin
                 pg.insert_text(pymupdf.Point(x, y), txt, fontname="helv", fontsize=font_size, color=color, overlay=True)
 
-        _u.atomic_pdf_save(doc, dst, garbage=2, deflate=True)
+        utils.atomic_pdf_save(doc, dst, garbage=2, deflate=True)
         return total
 
 
 def main():
     print("\n=== CUSTOM HEADERS, FOOTERS & BATES NUMBERING ===")
-    jobs = _u.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf", suffix="_hf")
+    jobs = utils.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf", suffix="_hf")
     if not jobs:
         if jobs == []:
             print("No PDF files found.")
@@ -92,8 +104,8 @@ def main():
     except ValueError:
         font_size = 9.5
 
-    skip_ex = len(jobs) > 1 and _u.confirm("Skip existing outputs?", False)
-    ok, resumed, failed, elapsed = _u.run_parallel_jobs(
+    skip_ex = len(jobs) > 1 and utils.confirm("Skip existing outputs?", False)
+    ok, resumed, failed, elapsed = utils.run_parallel_jobs(
         jobs,
         lambda s, d: add_header_footer(
             s, d, header_left=hl, header_center=hc, header_right=hr,
@@ -104,7 +116,7 @@ def main():
     )
     extra = f", {resumed} skipped" if resumed else ""
     print(f"\nStamped {ok}/{len(jobs)} PDF(s) in {elapsed:.1f}s{extra}!")
-    _u.print_failures(failed)
+    utils.print_failures(failed)
 
 
 if __name__ == "__main__":

@@ -10,11 +10,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 @dataclass
@@ -49,7 +56,7 @@ def _print_and_save_summary(summary: BatchSummary, *, save_report: bool = True) 
     for title, items, tag in groups:
         if items:
             disp.append(title)
-            disp.extend(f"  [{tag:4s}] {p.name} — {note}" for p, note in items[:25])
+            disp.extend(f"  [{tag:4s}] {p.name} - {note}" for p, note in items[:25])
             if len(items) > 25:
                 disp.append(f"  ... (+{len(items) - 25} more)")
     disp.append("=" * 58)
@@ -61,10 +68,10 @@ def _print_and_save_summary(summary: BatchSummary, *, save_report: bool = True) 
     for title, items, tag in groups:
         if items:
             full.append(title)
-            full.extend(f"  [{tag:4s}] {p} — {note}" for p, note in items)
+            full.extend(f"  [{tag:4s}] {p} - {note}" for p, note in items)
     full.append("=" * 58)
     summary.output_dir.mkdir(parents=True, exist_ok=True)
-    report_path = _u.unique_path(summary.output_dir / f"batch_summary_{datetime.now():%Y%m%d_%H%M%S}.txt")
+    report_path = utils.unique_path(summary.output_dir / f"batch_summary_{datetime.now():%Y%m%d_%H%M%S}.txt")
     report_path.write_text("\n".join(full) + "\n", encoding="utf-8")
     print("Summary report saved ->", report_path)
     return report_path
@@ -73,13 +80,18 @@ def _print_and_save_summary(summary: BatchSummary, *, save_report: bool = True) 
 def _run_parallel_files(operation, src_dir, out_dir, pdfs, worker_fn, *, max_workers=6, show_progress=True) -> BatchSummary:
     summary = BatchSummary(operation, src_dir, out_dir, len(pdfs))
     t0, done = time.perf_counter(), 0
-    with ThreadPoolExecutor(max_workers=_u.optimal_workers(len(pdfs), cap=max_workers)) as pool:
+    with ThreadPoolExecutor(max_workers=utils.optimal_workers(len(pdfs), cap=max_workers)) as pool:
         for start in range(0, len(pdfs), 64):
             for path, status, note in pool.map(worker_fn, pdfs[start : start + 64]):
                 done += 1
-                (summary.succeeded if status == "ok" else (summary.skipped if status == "skip" else summary.failed)).append((path, note))
+                if status == "ok":
+                    summary.succeeded.append((path, note))
+                elif status == "skip":
+                    summary.skipped.append((path, note))
+                else:
+                    summary.failed.append((path, note))
                 if show_progress:
-                    _u.print_progress(operation, done, len(pdfs), t0, unit="pdf/s")
+                    utils.print_progress(operation, done, len(pdfs), t0, unit="pdf/s")
             pymupdf.TOOLS.store_shrink(100)
     if show_progress and pdfs:
         print()
@@ -88,18 +100,18 @@ def _run_parallel_files(operation, src_dir, out_dir, pdfs, worker_fn, *, max_wor
 
 
 def run_batch_compress(src_dir, out_dir, pdfs, *, dpi=150, quality=75, force_gray=False, skip_existing=True, show_progress=True):
-    shrink_pdf = _u.load_tool("compress pdf.py").shrink_pdf
+    shrink_pdf = utils.load_tool("compress pdf.py").shrink_pdf
 
     def work(f: Path):
         dst = out_dir / f.relative_to(src_dir)
         if skip_existing and dst.is_file() and dst.stat().st_size > 0 and dst.resolve() != f.resolve():
             return f, "skip", "Already exists"
         if dst.resolve() == f.resolve():
-            dst = _u.unique_path(dst.with_name(f"{dst.stem}_compressed.pdf"))
+            dst = utils.unique_path(dst.with_name(f"{dst.stem}_compressed.pdf"))
         try:
             ob, nb = shrink_pdf(f, dst, dpi=dpi, quality=quality, force_gray=force_gray, img_workers=2)
             pct = (1.0 - nb / ob) * 100.0 if ob else 0.0
-            return f, "ok", f"{_u.format_size(ob)} -> {_u.format_size(nb)} ({pct:.1f}% saved)"
+            return f, "ok", f"{utils.format_size(ob)} -> {utils.format_size(nb)} ({pct:.1f}% saved)"
         except Exception as e:
             return f, "fail", str(e)
 
@@ -107,10 +119,10 @@ def run_batch_compress(src_dir, out_dir, pdfs, *, dpi=150, quality=75, force_gra
 
 
 def run_batch_merge(src_dir, out_dir, pdfs, *, max_pages_per_part=None, show_progress=True):
-    merge_pdfs = _u.load_tool("merge pdf.py").merge_pdfs
+    merge_pdfs = utils.load_tool("merge pdf.py").merge_pdfs
     summary = BatchSummary("Batch Merge", src_dir, out_dir, len(pdfs))
     t0 = time.perf_counter()
-    out_pdf = _u.unique_path(out_dir / f"{src_dir.name or 'merged'}_merged.pdf")
+    out_pdf = utils.unique_path(out_dir / f"{src_dir.name or 'merged'}_merged.pdf")
     _, total_pages, outputs, skipped = merge_pdfs(pdfs, out_pdf, max_pages_per_part=max_pages_per_part, show_progress=show_progress)
     skip_map = dict(skipped)
     for p in pdfs:
@@ -125,14 +137,14 @@ def run_batch_merge(src_dir, out_dir, pdfs, *, max_pages_per_part=None, show_pro
 
 
 def run_batch_watermark(src_dir, out_dir, pdfs, *, text="", page_nums=False, pos="right", skip_existing=True, show_progress=True):
-    stamp_pdf = _u.load_tool("watermark pdf.py").stamp_pdf
+    stamp_pdf = utils.load_tool("watermark pdf.py").stamp_pdf
 
     def work(f: Path):
         dst = out_dir / f.relative_to(src_dir)
         if skip_existing and dst.is_file() and dst.stat().st_size > 0 and dst.resolve() != f.resolve():
             return f, "skip", "Already exists"
         if dst.resolve() == f.resolve():
-            dst = _u.unique_path(dst.with_name(f"{dst.stem}_stamped.pdf"))
+            dst = utils.unique_path(dst.with_name(f"{dst.stem}_stamped.pdf"))
         try:
             stamp_pdf(f, dst, text=text, page_nums=page_nums, pos=pos)
             return f, "ok", dst.name
@@ -143,7 +155,7 @@ def run_batch_watermark(src_dir, out_dir, pdfs, *, text="", page_nums=False, pos
 
 
 def run_batch_ocr(src_dir, out_dir, pdfs, *, ocr_mode="printed", skip_existing=True, show_progress=True):
-    ocr_mod = _u.load_tool("ocr.py")
+    ocr_mod = utils.load_tool("ocr.py")
     ocr_mod.set_tess()
     summary = BatchSummary(f"Batch OCR ({ocr_mode})", src_dir, out_dir, len(pdfs))
     t0 = time.perf_counter()
@@ -160,7 +172,7 @@ def run_batch_ocr(src_dir, out_dir, pdfs, *, ocr_mode="printed", skip_existing=T
         except Exception as e:
             summary.failed.append((f, str(e)))
         if show_progress:
-            _u.print_progress("Batch OCR", idx, len(pdfs), t0, unit="pdf/s")
+            utils.print_progress("Batch OCR", idx, len(pdfs), t0, unit="pdf/s")
     if show_progress and pdfs:
         print()
     summary.elapsed_sec = time.perf_counter() - t0
@@ -168,16 +180,16 @@ def run_batch_ocr(src_dir, out_dir, pdfs, *, ocr_mode="printed", skip_existing=T
 
 
 def run_batch_convert(src_dir, out_dir, pdfs, target, *, dpi=150, skip_existing=True, show_progress=True):
-    p2i = _u.load_tool("pdf to images.py").pdf_to_imgs if target in ("png", "jpg", "webp") else None
-    xl = _u.load_tool("pdf to excel.py").pdf_to_excel if target == "excel" else None
-    ppt = _u.load_tool("pdf to ppt.py").pdf_to_ppt if target == "ppt" else None
-    md = _u.load_tool("pdf to markdown.py").pdf_to_markdown if target == "markdown" else None
-    csv_fn = _u.load_tool("pdf to csv.py").pdf_to_csv if target == "csv" else None
-    ext_img = _u.load_tool("extract images.py").extract_images_from_pdf if target == "extract_images" else None
-    rep_fn = _u.load_tool("pdf repair.py").repair_pdf if target == "repair" else None
-    san_fn = _u.load_tool("sanitize pdf.py").sanitize_pdf if target == "sanitize" else None
-    flat_fn = _u.load_tool("flatten pdf.py").flatten_pdf if target == "flatten" else None
-    srch_fn = _u.load_tool("searchable pdf.py").make_searchable_pdf if target == "searchable" else None
+    p2i = utils.load_tool("pdf to images.py").pdf_to_imgs if target in ("png", "jpg", "webp") else None
+    xl = utils.load_tool("pdf to excel.py").pdf_to_excel if target == "excel" else None
+    ppt = utils.load_tool("pdf to ppt.py").pdf_to_ppt if target == "ppt" else None
+    md = utils.load_tool("pdf to markdown.py").pdf_to_markdown if target == "markdown" else None
+    csv_fn = utils.load_tool("pdf to csv.py").pdf_to_csv if target == "csv" else None
+    ext_img = utils.load_tool("extract images.py").extract_images_from_pdf if target == "extract_images" else None
+    rep_fn = utils.load_tool("pdf repair.py").repair_pdf if target == "repair" else None
+    san_fn = utils.load_tool("sanitize pdf.py").sanitize_pdf if target == "sanitize" else None
+    flat_fn = utils.load_tool("flatten pdf.py").flatten_pdf if target == "flatten" else None
+    srch_fn = utils.load_tool("searchable pdf.py").make_searchable_pdf if target == "searchable" else None
 
     def work(f: Path):
         rel = f.relative_to(src_dir)
@@ -208,7 +220,7 @@ def run_batch_convert(src_dir, out_dir, pdfs, target, *, dpi=150, skip_existing=
                 if skip_existing and dst.is_file() and dst.stat().st_size > 0 and dst.resolve() != f.resolve():
                     return f, "skip", "Already exists"
                 if dst.resolve() == f.resolve():
-                    dst = _u.unique_path(dst.with_name(f"{dst.stem}_repaired.pdf"))
+                    dst = utils.unique_path(dst.with_name(f"{dst.stem}_repaired.pdf"))
                 res = rep_fn(f, dst)
                 return (f, "ok", f"{res.recovered_pages} pg ({res.method})") if res.success else (f, "fail", res.message)
             if target in ("sanitize", "flatten", "searchable"):
@@ -216,10 +228,10 @@ def run_batch_convert(src_dir, out_dir, pdfs, target, *, dpi=150, skip_existing=
                 if skip_existing and dst.is_file() and dst.stat().st_size > 0 and dst.resolve() != f.resolve():
                     return f, "skip", "Already exists"
                 if dst.resolve() == f.resolve():
-                    dst = _u.unique_path(dst.with_name(f"{dst.stem}_{target}.pdf"))
+                    dst = utils.unique_path(dst.with_name(f"{dst.stem}_{target}.pdf"))
                 if target == "sanitize":
                     st = san_fn(f, dst)
-                    return f, "ok", f"{_u.format_size(st['old_size'])} -> {_u.format_size(st['new_size'])}"
+                    return f, "ok", f"{utils.format_size(st['old_size'])} -> {utils.format_size(st['new_size'])}"
                 if target == "flatten":
                     n = flat_fn(f, dst, mode="bake", show_progress=False)
                     return f, "ok", f"{n} page(s) flattened"
@@ -237,15 +249,15 @@ def run_batch_convert(src_dir, out_dir, pdfs, target, *, dpi=150, skip_existing=
 
 def main():
     print("\n=== BATCH PROCESSOR ===")
-    src_dir = _u.prompt_dir("Input PDF folder: ")
+    src_dir = utils.prompt_dir("Input PDF folder: ")
     if not src_dir:
         return
-    recursive = _u.confirm("Include subfolders?", False)
-    out_dir = _u.prompt_dir("Output folder: ", must_exist=False)
+    recursive = utils.confirm("Include subfolders?", False)
+    out_dir = utils.prompt_dir("Output folder: ", must_exist=False)
     if not out_dir:
         return
     out_dir.mkdir(parents=True, exist_ok=True)
-    pdfs = _u.collect_pdfs(src_dir, recursive=recursive, exclude_dir=out_dir)
+    pdfs = utils.collect_pdfs(src_dir, recursive=recursive, exclude_dir=out_dir)
     if not pdfs:
         print("No PDF files found in input folder.")
         return
@@ -260,13 +272,13 @@ def main():
         print("Invalid choice.")
         return
 
-    skip_ex = True if op == "2" else _u.confirm("Skip files whose output already exists?", True)
+    skip_ex = True if op == "2" else utils.confirm("Skip files whose output already exists?", True)
     summary = None
     try:
         if op == "1":
             lvl = input("\nLevel (1. Light | 2. Medium [default] | 3. High | 4. Maximum): ").strip() or "2"
             dpi, q = {"1": (None, 75), "2": (150, 75), "3": (100, 55), "4": (72, 45)}.get(lvl, (150, 75))
-            gray = lvl == "4" and _u.confirm("Convert images to grayscale?", False)
+            gray = lvl == "4" and utils.confirm("Convert images to grayscale?", False)
             summary = run_batch_compress(src_dir, out_dir, pdfs, dpi=dpi, quality=q, force_gray=gray, skip_existing=skip_ex)
         elif op == "2":
             mp = input("Max pages per merged PDF (Enter for single PDF): ").strip()
@@ -276,7 +288,7 @@ def main():
             summary = run_batch_ocr(src_dir, out_dir, pdfs, ocr_mode=m, skip_existing=skip_ex)
         elif op == "4":
             text = input("Watermark text (Enter to skip watermark): ").strip()
-            nums = _u.confirm("Add page numbers?", True)
+            nums = utils.confirm("Add page numbers?", True)
             if not text and not nums:
                 print("Nothing selected to stamp.")
                 return
@@ -306,7 +318,7 @@ def main():
             summary = run_batch_convert(src_dir, out_dir, pdfs, "searchable", dpi=200, skip_existing=skip_ex)
 
         if summary is not None:
-            _print_and_save_summary(summary, save_report=_u.confirm("Save processing summary report to output folder?", True))
+            _print_and_save_summary(summary, save_report=utils.confirm("Save processing summary report to output folder?", True))
     except Exception as e:
         print("Batch processing failed:", e)
 

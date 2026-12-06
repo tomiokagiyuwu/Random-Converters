@@ -8,11 +8,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def read_form_fields(src: Path) -> list[dict]:
@@ -48,13 +55,13 @@ def fill_form_fields(src: Path, out: Path, values: dict[str, object], *, flatten
                 updated += 1
         if flatten:
             doc.bake(annots=False, widgets=True)
-        _u.atomic_pdf_save(doc, out, garbage=2, deflate=True)
+        utils.atomic_pdf_save(doc, out, garbage=2, deflate=True)
     return updated
 
 
 def main():
     print("\n=== PDF FORM INSPECTOR & FILLER ===")
-    src = _u.prompt_pdf("PDF file path: ")
+    src = utils.prompt_pdf("PDF file path: ")
     if not src:
         return
 
@@ -75,7 +82,7 @@ def main():
         return
 
     if act == "3":
-        out_json = _u.prompt_output_file("Output JSON path (Enter for auto): ", src, ".json", "_forms")
+        out_json = utils.prompt_output_file("Output JSON path (Enter for auto): ", src, ".json", "_forms")
         if out_json:
             payload = {f["name"]: f["value"] for f in fields if f["name"]}
             out_json.parent.mkdir(parents=True, exist_ok=True)
@@ -96,7 +103,7 @@ def main():
             if val != "":
                 updates[name] = val
     elif act == "4":
-        jf = _u.prompt_path("JSON file path: ")
+        jf = utils.prompt_path("JSON file path: ")
         if not jf or not jf.is_file():
             print("JSON file not found.")
             return
@@ -116,8 +123,8 @@ def main():
         print("No field updates provided.")
         return
 
-    flatten = _u.confirm("Flatten filled fields so they cannot be edited later?", False)
-    out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_filled")
+    flatten = utils.confirm("Flatten filled fields so they cannot be edited later?", False)
+    out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_filled")
     if not out:
         return
 

@@ -11,11 +11,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 BATCH_SIZE = 32
 FLUSH_PAGES = 200
@@ -28,7 +35,7 @@ def flatten_pdf(src: Path, out: Path, *, mode: str = "bake", dpi: int = 150, sho
         total = probe.page_count
         if mode == "bake":
             probe.bake(annots=True, widgets=True)
-            _u.atomic_pdf_save(probe, out, garbage=3, deflate=True)
+            utils.atomic_pdf_save(probe, out, garbage=3, deflate=True)
             return total
 
     if total == 0:
@@ -54,7 +61,7 @@ def flatten_pdf(src: Path, out: Path, *, mode: str = "bake", dpi: int = 150, sho
     saved_once = False
     pending = done = 0
     try:
-        with ThreadPoolExecutor(max_workers=_u.optimal_workers(total, cap=6)) as pool:
+        with ThreadPoolExecutor(max_workers=utils.optimal_workers(total, cap=6)) as pool:
             for start in range(0, total, BATCH_SIZE):
                 for data, pw, ph in pool.map(render_one, range(start, min(start + BATCH_SIZE, total))):
                     pg = out_doc.new_page(width=pw, height=ph)
@@ -70,7 +77,7 @@ def flatten_pdf(src: Path, out: Path, *, mode: str = "bake", dpi: int = 150, sho
                         out_doc = pymupdf.open(str(tmp))
                         pending = 0
                     if show_progress and (done % 10 == 0 or done == total):
-                        _u.print_progress("Flattening pages", done, total, t0)
+                        utils.print_progress("Flattening pages", done, total, t0)
                 pymupdf.TOOLS.store_shrink(100)
         if show_progress:
             print()
@@ -98,7 +105,7 @@ def flatten_pdf(src: Path, out: Path, *, mode: str = "bake", dpi: int = 150, sho
 
 def main():
     print("\n=== FLATTEN PDF ===")
-    src = _u.prompt_pdf("PDF file path: ")
+    src = utils.prompt_pdf("PDF file path: ")
     if not src:
         return
 
@@ -114,7 +121,7 @@ def main():
         if d_in.isdigit() and 72 <= int(d_in) <= 300:
             dpi = int(d_in)
 
-    out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_flattened")
+    out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_flattened")
     if not out:
         return
 

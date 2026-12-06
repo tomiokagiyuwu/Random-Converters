@@ -9,11 +9,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 URL_RE = re.compile(r"https?://[^\s<>\"'\]\)]+")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -53,15 +60,15 @@ def main():
     choice = input("Choose (1/2/3): ").strip()
 
     if choice == "1":
-        src = _u.prompt_pdf("PDF file path: ")
+        src = utils.prompt_pdf("PDF file path: ")
         if not src:
             return
         files, base = [src], src.parent
     elif choice in ("2", "3"):
-        src_dir = _u.prompt_dir("Source folder: ")
+        src_dir = utils.prompt_dir("Source folder: ")
         if not src_dir:
             return
-        files, base = _u.collect_pdfs(src_dir, recursive=(choice == "3")), src_dir
+        files, base = utils.collect_pdfs(src_dir, recursive=(choice == "3")), src_dir
     else:
         print("Invalid choice.")
         return
@@ -86,9 +93,9 @@ def main():
     if len(rows) > 40:
         print(f"  ... (+{len(rows) - 40} more)")
 
-    if rows and _u.confirm("\nExport extracted links to CSV?", False):
+    if rows and utils.confirm("\nExport extracted links to CSV?", False):
         anchor = files[0] if len(files) == 1 else base / "extracted_links.csv"
-        out = _u.prompt_output_file("Output CSV path (Enter for auto): ", anchor, ".csv", "_links")
+        out = utils.prompt_output_file("Output CSV path (Enter for auto): ", anchor, ".csv", "_links")
         if out:
             out.parent.mkdir(parents=True, exist_ok=True)
             with open(out, "w", newline="", encoding="utf-8-sig") as f:

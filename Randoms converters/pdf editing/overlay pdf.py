@@ -7,11 +7,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def overlay_pdf(
@@ -37,16 +44,16 @@ def overlay_pdf(
             pg = base_doc[idx]
             pg.show_pdf_page(pg.rect, st_doc, src_idx, overlay=overlay, keep_proportion=True)
             applied += 1
-        _u.atomic_pdf_save(base_doc, out, garbage=2, deflate=True)
+        utils.atomic_pdf_save(base_doc, out, garbage=2, deflate=True)
         return applied
 
 
 def main():
     print("\n=== OVERLAY / LETTERHEAD / BACKGROUND PDF ===")
-    base = _u.prompt_pdf("Main (base) PDF path: ")
+    base = utils.prompt_pdf("Main (base) PDF path: ")
     if not base:
         return
-    stamp = _u.prompt_pdf("Stamp / Letterhead PDF path: ")
+    stamp = utils.prompt_pdf("Stamp / Letterhead PDF path: ")
     if not stamp:
         return
 
@@ -56,18 +63,18 @@ def main():
         st_total = st_probe.page_count
 
     print(f"\nBase PDF: {total} page(s) | Stamp PDF: {st_total} page(s)")
-    print("Placement:\n1. Overlay (on top — stamps, signatures, watermarks) [default]")
-    print("2. Underlay (behind — letterhead, stationery background)")
+    print("Placement:\n1. Overlay (on top - stamps, signatures, watermarks) [default]")
+    print("2. Underlay (behind - letterhead, stationery background)")
     is_overlay = (input("Choose (1/2, Enter for 1): ").strip() or "1") != "2"
 
     spec = input(f"Base pages to apply (e.g. 1, 3-5 or Enter for all 1-{total}): ").strip() or "all"
-    pages, errs = _u.parse_page_spec(spec, total)
+    pages, errs = utils.parse_page_spec(spec, total)
     if errs:
         print("Invalid page selection:", "; ".join(errs))
         return
 
-    match_pages = st_total > 1 and _u.confirm("Cycle stamp pages 1-to-1 with base pages (instead of using stamp page 1 only)?", False)
-    out = _u.prompt_output_file("Output PDF path (Enter for auto): ", base, ".pdf", "_overlaid" if is_overlay else "_underlaid")
+    match_pages = st_total > 1 and utils.confirm("Cycle stamp pages 1-to-1 with base pages (instead of using stamp page 1 only)?", False)
+    out = utils.prompt_output_file("Output PDF path (Enter for auto): ", base, ".pdf", "_overlaid" if is_overlay else "_underlaid")
     if not out:
         return
 

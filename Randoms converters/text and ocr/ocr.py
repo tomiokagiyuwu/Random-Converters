@@ -74,11 +74,15 @@ def load_hw():
             proc = TrOCRProcessor.from_pretrained(str(loc))
             mdl = VisionEncoderDecoderModel.from_pretrained(str(loc))
         else:
+            import tempfile
+
             print("Downloading model...")
-            proc = TrOCRProcessor.from_pretrained(mdl_name, cache_dir=str(cache))
-            mdl = VisionEncoderDecoderModel.from_pretrained(mdl_name, cache_dir=str(cache))
-            proc.save_pretrained(str(loc))
-            mdl.save_pretrained(str(loc))
+            # Download into a temporary cache so we don't keep a 1.3 GB duplicate HF hub copy
+            with tempfile.TemporaryDirectory(prefix="trocr_dl_") as tmp_dl:
+                proc = TrOCRProcessor.from_pretrained(mdl_name, cache_dir=tmp_dl)
+                mdl = VisionEncoderDecoderModel.from_pretrained(mdl_name, cache_dir=tmp_dl)
+                proc.save_pretrained(str(loc))
+                mdl.save_pretrained(str(loc))
 
         mdl.to(dev)
         mdl.eval()

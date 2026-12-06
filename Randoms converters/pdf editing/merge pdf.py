@@ -9,11 +9,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 FLUSH_BYTES = 96 * 1024 * 1024
 FLUSH_PAGES = 250
@@ -125,7 +132,7 @@ def merge_pdfs(
                     src_doc.close()
 
             if show_progress and (idx % 5 == 0 or idx == total):
-                _u.print_progress(f"Merging ({total_pages} pg)", idx, total, t0, unit="pdf/s")
+                utils.print_progress(f"Merging ({total_pages} pg)", idx, total, t0, unit="pdf/s")
 
         if show_progress and total > 0:
             print()
@@ -155,7 +162,7 @@ def main():
         if not files or not all(f.is_file() and f.suffix.lower() == ".pdf" for f in files):
             print("One or more PDF files are invalid.")
             return
-        out = _u.prompt_path("Output PDF path: ")
+        out = utils.prompt_path("Output PDF path: ")
         if not out:
             return
         if out.suffix.lower() != ".pdf":
@@ -163,13 +170,13 @@ def main():
         jobs = [(files, out)]
 
     elif choice in ("2", "3"):
-        src = _u.prompt_dir("Source folder: ")
-        out_in = _u.prompt_path("Output folder or PDF path: ") if src else None
+        src = utils.prompt_dir("Source folder: ")
+        out_in = utils.prompt_path("Output folder or PDF path: ") if src else None
         if not src or not out_in:
             return
         out = out_in if out_in.suffix.lower() == ".pdf" else (out_in / f"{src.name or 'merged'}_merged.pdf")
         out.parent.mkdir(parents=True, exist_ok=True)
-        files = _u.collect_files(
+        files = utils.collect_files(
             src, (".pdf",), recursive=(choice == "3"),
             exclude_dir=None if out_in.suffix.lower() == ".pdf" else out_in, exclude_file=out,
         )
@@ -177,19 +184,19 @@ def main():
             jobs = [(files, out)]
 
     elif choice == "4":
-        src = _u.prompt_dir("Root folder containing subfolders: ")
-        out_dir = _u.prompt_dir("Output folder: ", must_exist=False) if src else None
+        src = utils.prompt_dir("Root folder containing subfolders: ")
+        out_dir = utils.prompt_dir("Output folder: ", must_exist=False) if src else None
         if not src or not out_dir:
             return
         out_dir.mkdir(parents=True, exist_ok=True)
-        out_skip = out_dir if (out_dir != src and _u.is_inside(out_dir, src)) else None
+        out_skip = out_dir if (out_dir != src and utils.is_inside(out_dir, src)) else None
         subdirs = sorted(
-            (d for d in src.rglob("*") if d.is_dir() and not d.name.startswith(".") and (not out_skip or not _u.is_inside(d, out_skip))),
-            key=lambda d: _u.natural_key(d, src),
+            (d for d in src.rglob("*") if d.is_dir() and not d.name.startswith(".") and (not out_skip or not utils.is_inside(d, out_skip))),
+            key=lambda d: utils.natural_key(d, src),
         )
         used = set()
         for d in [src, *subdirs]:
-            pdfs = _u.collect_files(d, (".pdf",), recursive=False, exclude_dir=out_skip)
+            pdfs = utils.collect_files(d, (".pdf",), recursive=False, exclude_dir=out_skip)
             if not pdfs:
                 continue
             stem = f"{src.name or 'merged'}_merged" if d == src else "_".join(d.relative_to(src).parts)
@@ -211,7 +218,7 @@ def main():
     print(f"\nFound {sum(len(f) for f, _ in jobs)} PDF file(s) across {len(jobs)} job(s).")
     mp = input("Max pages per output PDF (Enter for single PDF): ").strip()
     max_pages = int(mp) if mp.isdigit() and int(mp) > 0 else None
-    skip_ex = choice == "4" and len(jobs) > 1 and _u.confirm("Skip already-created PDFs?", default=False)
+    skip_ex = choice == "4" and len(jobs) > 1 and utils.confirm("Skip already-created PDFs?", default=False)
 
     t0 = time.perf_counter()
     total_merged = total_pages = resumed = 0
@@ -237,9 +244,11 @@ def main():
             mb = sum(p.stat().st_size for p in all_outputs) / 1048576
             extra = f", {resumed} skipped (already existed)" if resumed else ""
             print(f"\nMerged {total_merged} PDF(s) ({total_pages} pages) into {len(all_outputs)} file(s) in {elapsed:.1f}s ({mb:.2f} MB){extra}.")
-            if all_outputs:
-                print("Output:" if len(all_outputs) == 1 else "Outputs:", all_outputs[0] if len(all_outputs) == 1 else f"{all_outputs[0]} ... {all_outputs[-1]}")
-        _u.print_failures(all_skipped)
+            if len(all_outputs) == 1:
+                print("Output:", all_outputs[0])
+            elif all_outputs:
+                print(f"Outputs: {all_outputs[0]} ... {all_outputs[-1]}")
+        utils.print_failures(all_skipped)
     except Exception as e:
         print("Merge failed:", e)
 

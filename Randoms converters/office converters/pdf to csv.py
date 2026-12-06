@@ -9,19 +9,26 @@ import time
 import pymupdf
 
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
 
-extract_pdf_tables = _u.load_tool("pdf to excel.py").extract_pdf_tables
-collect_pdfs = _u.collect_pdfs
-parse_page_spec = _u.parse_page_spec
-prompt_dir = _u.prompt_dir
-prompt_output_file = _u.prompt_output_file
-prompt_pdf = _u.prompt_pdf
-unique_path = _u.unique_path
+
+utils = _load_utils()
+
+extract_pdf_tables = utils.load_tool("pdf to excel.py").extract_pdf_tables
+collect_pdfs = utils.collect_pdfs
+parse_page_spec = utils.parse_page_spec
+prompt_dir = utils.prompt_dir
+prompt_output_file = utils.prompt_output_file
+prompt_pdf = utils.prompt_pdf
+unique_path = utils.unique_path
 
 
 def pdf_to_csv(

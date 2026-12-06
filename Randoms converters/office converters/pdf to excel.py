@@ -8,11 +8,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def _normalize_table(raw_rows: list[list]) -> list[list[str]]:
@@ -61,7 +68,7 @@ def extract_pdf_tables(
             for t_idx, rows in enumerate(cleaned, 1):
                 tables.append((idx + 1, t_idx, rows))
             if show_progress and (done % 5 == 0 or done == len(targets)):
-                _u.print_progress("Scanning pages", done, len(targets), t0)
+                utils.print_progress("Scanning pages", done, len(targets), t0)
                 pymupdf.TOOLS.store_shrink(100)
         if show_progress and targets:
             print()
@@ -156,19 +163,19 @@ def main():
     choice = input("Choose (1/2/3): ").strip()
 
     if choice == "1":
-        src = _u.prompt_pdf("PDF file path: ")
+        src = utils.prompt_pdf("PDF file path: ")
         if not src:
             return
         with pymupdf.open(str(src)) as probe:
             total = probe.page_count
         print(f"Total pages: {total}")
-        pages, errs = _u.parse_page_spec(input("Pages to extract (e.g. 1-5, 8 or Enter for all): ").strip() or "all", total)
+        pages, errs = utils.parse_page_spec(input("Pages to extract (e.g. 1-5, 8 or Enter for all): ").strip() or "all", total)
         if errs:
             print("Invalid page selection:", "; ".join(errs))
             return
         print("\nWorksheet layout:\n1. Separate worksheet per table [default]\n2. Combine all tables into one worksheet")
         combine = input("Choose (1/2, Enter for 1): ").strip() == "2"
-        out = _u.prompt_output_file("Output Excel path (Enter for auto): ", src, ".xlsx")
+        out = utils.prompt_output_file("Output Excel path (Enter for auto): ", src, ".xlsx")
         if not out:
             return
         t0 = time.perf_counter()
@@ -183,22 +190,22 @@ def main():
         print("Invalid choice.")
         return
 
-    src_dir = _u.prompt_dir("Source folder: ")
-    out_dir = _u.prompt_dir("Output folder: ", must_exist=False) if src_dir else None
+    src_dir = utils.prompt_dir("Source folder: ")
+    out_dir = utils.prompt_dir("Output folder: ", must_exist=False) if src_dir else None
     if not src_dir or not out_dir:
         return
     out_dir.mkdir(parents=True, exist_ok=True)
-    pdfs = _u.collect_pdfs(src_dir, recursive=(choice == "3"), exclude_dir=out_dir)
+    pdfs = utils.collect_pdfs(src_dir, recursive=(choice == "3"), exclude_dir=out_dir)
     if not pdfs:
         print("No PDF files found.")
         return
 
-    combine = _u.confirm("Combine tables into one sheet per workbook?", default=False)
+    combine = utils.confirm("Combine tables into one sheet per workbook?", default=False)
     t0 = time.perf_counter()
     ok = empty = 0
     failed = []
     for idx, f in enumerate(pdfs, 1):
-        dst = _u.resolve_output_file(out_dir / f.relative_to(src_dir).with_suffix(".xlsx"), f, ".xlsx", interactive=False)
+        dst = utils.resolve_output_file(out_dir / f.relative_to(src_dir).with_suffix(".xlsx"), f, ".xlsx", interactive=False)
         try:
             print(f"[{idx}/{len(pdfs)}] Processing: {f.name}")
             n = pdf_to_excel(f, dst, combine_sheets=combine, show_progress=False)

@@ -15,11 +15,18 @@ from PIL import Image, ImageChops
 
 Image.MAX_IMAGE_PIXELS = 500_000_000
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 IMG_BATCH = 64
 FLUSH_REPLACED = 300
@@ -55,7 +62,10 @@ def _recompress_image(item: tuple[int, bytes, int, int, bool, bool]) -> tuple[in
                             return xref, buf.getvalue()
                     return xref, None
 
-            img = img.convert("L") if (force_gray or _is_grayscale(img)) else (img.convert("RGB") if img.mode != "RGB" else img)
+            if force_gray or _is_grayscale(img):
+                img = img.convert("L")
+            elif img.mode != "RGB":
+                img = img.convert("RGB")
             if max(img.size) > max_px:
                 img.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
             buf = io.BytesIO()
@@ -91,7 +101,7 @@ def shrink_pdf(
                         xref_info.append((info[0], pno, info[1] > 0))
 
             total_imgs = len(xref_info)
-            workers = img_workers or _u.optimal_workers(total_imgs, cap=6)
+            workers = img_workers or utils.optimal_workers(total_imgs, cap=6)
             t0, replaced = time.perf_counter(), 0
 
             with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -122,7 +132,7 @@ def shrink_pdf(
                         doc = pymupdf.open(str(mid))
                         replaced = 0
                     if show_progress and total_imgs > 0:
-                        _u.print_progress("Compressing images", min(start + IMG_BATCH, total_imgs), total_imgs, t0, unit="img/s")
+                        utils.print_progress("Compressing images", min(start + IMG_BATCH, total_imgs), total_imgs, t0, unit="img/s")
             if show_progress and total_imgs > 0:
                 print()
 
@@ -155,7 +165,7 @@ def shrink_pdf(
 
 def main():
     print("\n=== COMPRESS PDF ===")
-    files = _u.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf", suffix="_compressed")
+    files = utils.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf", suffix="_compressed")
     if not files:
         if files == []:
             print("No PDF files found.")
@@ -165,8 +175,8 @@ def main():
     print("1. Light (lossless)\n2. Medium (150 DPI, Q75) [default]\n3. High (100 DPI, Q55)\n4. Maximum (72 DPI, Q45)")
     lvl = input("Level (1/2/3/4): ").strip() or "2"
     dpi, quality = {"1": (None, 75), "2": (150, 75), "3": (100, 55), "4": (72, 45)}.get(lvl, (150, 75))
-    force_gray = lvl == "4" and _u.confirm("Convert images to grayscale for smallest size?", False)
-    skip_ex = len(files) > 1 and _u.confirm("Skip existing outputs?", False)
+    force_gray = lvl == "4" and utils.confirm("Convert images to grayscale for smallest size?", False)
+    skip_ex = len(files) > 1 and utils.confirm("Skip existing outputs?", False)
 
     t0 = time.perf_counter()
     total_old = total_new = ok = resumed = 0
@@ -189,7 +199,7 @@ def main():
             print("Compressing:", s.name)
             total_old, total_new = shrink_pdf(s, d, dpi, quality, force_gray=force_gray, show_progress=True)
             ok = 1
-            print(f"Done: {d.name} ({_u.format_size(total_old)} -> {_u.format_size(total_new)})")
+            print(f"Done: {d.name} ({utils.format_size(total_old)} -> {utils.format_size(total_new)})")
         except Exception as e:
             failed.append((s, str(e)))
     else:
@@ -202,7 +212,7 @@ def main():
                 except Exception as e:
                     return s, 0, 0, str(e)
 
-            with ThreadPoolExecutor(max_workers=_u.optimal_workers(len(small), cap=6)) as pool:
+            with ThreadPoolExecutor(max_workers=utils.optimal_workers(len(small), cap=6)) as pool:
                 for start in range(0, len(small), 64):
                     for s, ob, nb, err in pool.map(run_small, small[start : start + 64]):
                         done += 1
@@ -212,7 +222,7 @@ def main():
                             ok += 1
                             total_old += ob
                             total_new += nb
-                        _u.print_progress("Compressing", done, total, t0, unit="pdf/s")
+                        utils.print_progress("Compressing", done, total, t0, unit="pdf/s")
                     pymupdf.TOOLS.store_shrink(100)
                     gc.collect()
             print()
@@ -231,8 +241,8 @@ def main():
     extra = f", {resumed} skipped (already existed)" if resumed else ""
     if ok or resumed:
         pct = (1.0 - total_new / total_old) * 100.0 if total_old else 0.0
-        print(f"\nCompressed {ok} PDF(s) in {time.perf_counter() - t0:.1f}s ({_u.format_size(total_old)} -> {_u.format_size(total_new)}, {pct:.1f}% saved){extra}.")
-    _u.print_failures(failed)
+        print(f"\nCompressed {ok} PDF(s) in {time.perf_counter() - t0:.1f}s ({utils.format_size(total_old)} -> {utils.format_size(total_new)}, {pct:.1f}% saved){extra}.")
+    utils.print_failures(failed)
 
 
 if __name__ == "__main__":

@@ -14,11 +14,18 @@ from PIL import Image, ImageOps
 
 Image.MAX_IMAGE_PIXELS = 500_000_000
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 EXTS = (".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif")
 EXIF_ROTATE = {1: 0, 3: 180, 6: 270, 8: 90}
@@ -109,7 +116,7 @@ def combine_images_to_pdf(
         pending_bytes = pending_pages = 0
 
     try:
-        with ThreadPoolExecutor(max_workers=_u.optimal_workers(total, cap=6)) as pool:
+        with ThreadPoolExecutor(max_workers=utils.optimal_workers(total, cap=6)) as pool:
             for start in range(0, total, BATCH_SIZE):
                 chunk = images[start : start + BATCH_SIZE]
                 for idx, (path, data, w, h, rot, err) in enumerate(
@@ -138,7 +145,7 @@ def combine_images_to_pdf(
                     if pending_bytes >= FLUSH_BYTES or pending_pages >= FLUSH_PAGES:
                         flush()
                     if show_progress and (idx % 10 == 0 or idx == total):
-                        _u.print_progress(f"Combining {part_label}".strip(), idx, total, t0, unit="img/s")
+                        utils.print_progress(f"Combining {part_label}".strip(), idx, total, t0, unit="img/s")
         if show_progress and total > 0:
             print()
         if added == 0:
@@ -194,40 +201,40 @@ def main():
     jobs: list[tuple[list[Path], Path]] = []
 
     if choice == "1":
-        src = _u.prompt_path("Image file path: ")
+        src = utils.prompt_path("Image file path: ")
         if not src or not src.is_file() or src.suffix.lower() not in EXTS:
             print("Valid image file not found.")
             return
-        out = _u.prompt_path("Output PDF path: ")
+        out = utils.prompt_path("Output PDF path: ")
         if not out:
             return
         if out.suffix.lower() != ".pdf":
             out = out / f"{src.stem}.pdf" if out.is_dir() else out.with_suffix(".pdf")
         jobs = [([src], out)]
     elif choice in ("2", "3"):
-        src = _u.prompt_dir("Source folder: ")
-        out_in = _u.prompt_path("Output folder or PDF path: ") if src else None
+        src = utils.prompt_dir("Source folder: ")
+        out_in = utils.prompt_path("Output folder or PDF path: ") if src else None
         if not src or not out_in:
             return
         out = out_in if out_in.suffix.lower() == ".pdf" else (out_in / f"{src.name or 'output'}.pdf")
         out.parent.mkdir(parents=True, exist_ok=True)
-        imgs = _u.collect_files(src, EXTS, recursive=(choice == "3"), exclude_dir=None if out_in.suffix.lower() == ".pdf" else out_in)
+        imgs = utils.collect_files(src, EXTS, recursive=(choice == "3"), exclude_dir=None if out_in.suffix.lower() == ".pdf" else out_in)
         if imgs:
             jobs = [(imgs, out)]
     elif choice == "4":
-        src = _u.prompt_dir("Root folder containing subfolders: ")
-        out_dir = _u.prompt_dir("Output folder: ", must_exist=False) if src else None
+        src = utils.prompt_dir("Root folder containing subfolders: ")
+        out_dir = utils.prompt_dir("Output folder: ", must_exist=False) if src else None
         if not src or not out_dir:
             return
         out_dir.mkdir(parents=True, exist_ok=True)
-        out_skip = out_dir if (out_dir != src and _u.is_inside(out_dir, src)) else None
+        out_skip = out_dir if (out_dir != src and utils.is_inside(out_dir, src)) else None
         subdirs = sorted(
-            (d for d in src.rglob("*") if d.is_dir() and not d.name.startswith(".") and (not out_skip or not _u.is_inside(d, out_skip))),
-            key=lambda d: _u.natural_key(d, src),
+            (d for d in src.rglob("*") if d.is_dir() and not d.name.startswith(".") and (not out_skip or not utils.is_inside(d, out_skip))),
+            key=lambda d: utils.natural_key(d, src),
         )
         used = set()
         for d in [src, *subdirs]:
-            imgs = _u.collect_files(d, EXTS, recursive=False, exclude_dir=out_skip)
+            imgs = utils.collect_files(d, EXTS, recursive=False, exclude_dir=out_skip)
             if not imgs:
                 continue
             stem = src.name or "output" if d == src else "_".join(d.relative_to(src).parts)
@@ -265,7 +272,7 @@ def main():
         mp = input("Max images per PDF (Enter for all in one PDF): ").strip()
         max_per = int(mp) if mp.isdigit() and int(mp) > 0 else None
     elif choice == "4" and len(jobs) > 1:
-        skip_ex = _u.confirm("Skip already-created PDFs?", False)
+        skip_ex = utils.confirm("Skip already-created PDFs?", False)
 
     t0, total_added, resumed = time.perf_counter(), 0, 0
     all_outputs, all_skipped = [], []
@@ -288,9 +295,11 @@ def main():
             mb = sum(p.stat().st_size for p in all_outputs) / 1048576
             extra = f", {resumed} skipped (already existed)" if resumed else ""
             print(f"\nCombined {total_added} image(s) into {len(all_outputs)} PDF(s) in {elapsed:.1f}s ({mb:.2f} MB){extra}.")
-            if all_outputs:
-                print("PDF saved:" if len(all_outputs) == 1 else "PDFs saved:", all_outputs[0] if len(all_outputs) == 1 else f"{all_outputs[0]} ... {all_outputs[-1]}")
-        _u.print_failures(all_skipped, "image(s)")
+            if len(all_outputs) == 1:
+                print("PDF saved:", all_outputs[0])
+            elif all_outputs:
+                print(f"PDFs saved: {all_outputs[0]} ... {all_outputs[-1]}")
+        utils.print_failures(all_skipped, "image(s)")
     except Exception as e:
         print("Conversion failed:", e)
 

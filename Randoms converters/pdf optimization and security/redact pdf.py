@@ -8,11 +8,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 BUILTIN_PATTERNS = {
     "emails": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
@@ -67,14 +74,14 @@ def find_and_redact(
                     pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE)
 
         if not dry_run and out is not None:
-            _u.atomic_pdf_save(doc, out, garbage=4, deflate=True, clean=True)
+            utils.atomic_pdf_save(doc, out, garbage=4, deflate=True, clean=True)
 
     return total_hits, page_hits
 
 
 def main():
     print("\n=== PERMANENT PDF REDACTION ===")
-    src = _u.prompt_pdf("PDF file path: ")
+    src = utils.prompt_pdf("PDF file path: ")
     if not src:
         return
 
@@ -94,7 +101,7 @@ def main():
         if not terms:
             print("No terms entered.")
             return
-        case_sens = _u.confirm("Case-sensitive match?", False)
+        case_sens = utils.confirm("Case-sensitive match?", False)
     elif mode == "2":
         regexes = [BUILTIN_PATTERNS["emails"]]
     elif mode == "3":
@@ -109,7 +116,7 @@ def main():
             print("Invalid regex:", e)
             return
         regexes = [rx]
-        case_sens = _u.confirm("Case-sensitive match?", False)
+        case_sens = utils.confirm("Case-sensitive match?", False)
     else:
         print("Invalid choice.")
         return
@@ -124,11 +131,11 @@ def main():
         pages_preview += f", ... (+{len(by_page) - 15} more pages)"
     print(f"\nFound {hits} occurrence(s) across {len(by_page)} page(s): {pages_preview}")
     print("Warning: Redaction permanently strips the underlying text from the output PDF.")
-    if not _u.confirm("Apply permanent redaction and save to new PDF?", False):
+    if not utils.confirm("Apply permanent redaction and save to new PDF?", False):
         print("Operation cancelled.")
         return
 
-    out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_redacted")
+    out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_redacted")
     if not out:
         return
 

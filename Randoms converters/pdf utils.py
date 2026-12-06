@@ -11,6 +11,8 @@ import sys
 import threading
 import time
 
+sys.dont_write_bytecode = True
+
 import pymupdf
 
 
@@ -155,7 +157,8 @@ def parse_page_spec(spec: str, total: int, *, allow_duplicates: bool = False) ->
             if not (1 <= a <= total and 1 <= b <= total):
                 errors.append(f"Range '{tok}' is outside valid pages 1-{total}")
                 continue
-            nums = range(a, b + (1 if b >= a else -1), 1 if b >= a else -1)
+            step = 1 if b >= a else -1
+            nums = range(a, b + step, step)
         elif tok.isdigit():
             p = int(tok)
             if not (1 <= p <= total):

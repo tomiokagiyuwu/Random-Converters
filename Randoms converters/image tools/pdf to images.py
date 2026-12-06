@@ -9,11 +9,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def _save_pix(pix: pymupdf.Pixmap, dst: Path, fmt: str, quality: int) -> None:
@@ -38,7 +45,7 @@ def pdf_to_imgs(
 
     mat = pymupdf.Matrix(dpi / 72.0, dpi / 72.0)
     pad = max(2, len(str(total)))
-    workers = _u.optimal_workers(total, cap=8)
+    workers = utils.optimal_workers(total, cap=8)
     tls, opened, lock = threading.local(), [], threading.Lock()
 
     def render_page(idx: int) -> int:
@@ -61,7 +68,7 @@ def pdf_to_imgs(
                 for _ in pool.map(render_page, range(start, min(start + 64, total))):
                     done += 1
                     if show_progress and (done % 10 == 0 or done == total):
-                        _u.print_progress(f"Rendering {pdf.name}", done, total, t0)
+                        utils.print_progress(f"Rendering {pdf.name}", done, total, t0)
                 pymupdf.TOOLS.store_shrink(100)
         if show_progress:
             print()
@@ -81,16 +88,16 @@ def main():
     root = None
 
     if choice == "1":
-        src = _u.prompt_pdf("PDF file path: ")
+        src = utils.prompt_pdf("PDF file path: ")
         if not src:
             return
         files = [src]
     elif choice in ("2", "3"):
-        src = _u.prompt_dir("Source folder: ")
+        src = utils.prompt_dir("Source folder: ")
         if not src:
             return
         root = src
-        files = _u.collect_pdfs(src, recursive=(choice == "3"))
+        files = utils.collect_pdfs(src, recursive=(choice == "3"))
     else:
         print("Invalid choice.")
         return
@@ -100,11 +107,14 @@ def main():
         return
 
     print(f"\nFound {len(files)} PDF file(s).")
-    out = _u.prompt_dir("Output folder: ", must_exist=False)
+    out = utils.prompt_dir("Output folder: ", must_exist=False)
     if not out:
         return
     fmt = input("Format (png/jpg/webp, default png): ").strip().lower() or "png"
-    fmt = "jpg" if fmt == "jpeg" else (fmt if fmt in ("png", "jpg", "webp") else "png")
+    if fmt == "jpeg":
+        fmt = "jpg"
+    elif fmt not in ("png", "jpg", "webp"):
+        fmt = "png"
     dpi_in = input("DPI (default 300): ").strip()
     dpi = int(dpi_in) if dpi_in.isdigit() and int(dpi_in) > 0 else 300
     quality = 90
@@ -112,7 +122,7 @@ def main():
         q_in = input("Quality 1-100 (default 90): ").strip()
         if q_in.isdigit() and 1 <= int(q_in) <= 100:
             quality = int(q_in)
-    skip_ex = _u.confirm("Skip existing page images?", False)
+    skip_ex = utils.confirm("Skip existing page images?", False)
 
     t0, total_pages, ok, failed = time.perf_counter(), 0, 0, []
     if len(files) == 1:
@@ -139,7 +149,7 @@ def main():
                 return f, 0, str(e)
 
         done = 0
-        with ThreadPoolExecutor(max_workers=_u.optimal_workers(len(files), cap=8)) as pool:
+        with ThreadPoolExecutor(max_workers=utils.optimal_workers(len(files), cap=8)) as pool:
             for start in range(0, len(files), 64):
                 for f, n, err in pool.map(render_pdf, files[start : start + 64]):
                     done += 1
@@ -148,12 +158,12 @@ def main():
                     else:
                         ok += 1
                         total_pages += n
-                    _u.print_progress(f"Rendering PDFs ({total_pages} pg)", done, len(files), t0, unit="pdf/s")
+                    utils.print_progress(f"Rendering PDFs ({total_pages} pg)", done, len(files), t0, unit="pdf/s")
                 pymupdf.TOOLS.store_shrink(100)
         print()
 
     print(f"\nConverted {ok}/{len(files)} PDF(s) ({total_pages} page(s)) in {time.perf_counter() - t0:.1f}s!")
-    _u.print_failures(failed)
+    utils.print_failures(failed)
 
 
 if __name__ == "__main__":

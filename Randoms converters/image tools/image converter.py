@@ -10,11 +10,18 @@ from PIL import Image, ImageOps
 
 Image.MAX_IMAGE_PIXELS = 500_000_000
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 EXTS = (".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif")
 FMTS = {
@@ -43,9 +50,14 @@ def convert_img(src: Path, dst: Path, fmt: str, quality: int = 85, max_size: int
             elif fmt == "BMP" and img.mode not in ("RGB", "L", "1", "P"):
                 img = img.convert("RGB")
 
-            args = {"optimize": True, "quality": quality} if fmt == "JPEG" else (
-                {"quality": quality} if fmt == "WEBP" else ({"compress_level": 6} if fmt == "PNG" else {})
-            )
+            if fmt == "JPEG":
+                args = {"optimize": True, "quality": quality}
+            elif fmt == "WEBP":
+                args = {"quality": quality}
+            elif fmt == "PNG":
+                args = {"compress_level": 6}
+            else:
+                args = {}
             img.save(str(tmp), format=fmt, **args)
         tmp.replace(dst)
     finally:
@@ -62,17 +74,17 @@ def main():
     root = None
 
     if choice == "1":
-        src = _u.prompt_path("Image file path: ")
+        src = utils.prompt_path("Image file path: ")
         if not src or not src.is_file() or src.suffix.lower() not in EXTS:
             print("File not found.")
             return
         files = [src]
     elif choice in ("2", "3"):
-        src = _u.prompt_dir("Source folder: ")
+        src = utils.prompt_dir("Source folder: ")
         if not src:
             return
         root = src
-        files = _u.collect_files(src, EXTS, recursive=(choice == "3"))
+        files = utils.collect_files(src, EXTS, recursive=(choice == "3"))
     else:
         print("Invalid choice.")
         return
@@ -82,11 +94,11 @@ def main():
         return
 
     print(f"\nFound {len(files)} image(s).")
-    out = _u.prompt_dir("Output folder: ", must_exist=False)
+    out = utils.prompt_dir("Output folder: ", must_exist=False)
     if not out:
         return
-    if root and out != root and _u.is_inside(out, root):
-        files = [f for f in files if not _u.is_inside(f, out)]
+    if root and out != root and utils.is_inside(out, root):
+        files = [f for f in files if not utils.is_inside(f, out)]
         if not files:
             print("No images found.")
             return
@@ -99,7 +111,7 @@ def main():
     quality = int(q) if q.isdigit() and 1 <= int(q) <= 100 else 85
     sz = input("Max width/height in px (Enter to skip): ").strip()
     max_size = int(sz) if sz.isdigit() and int(sz) > 0 else None
-    skip_ex = len(files) > 1 and _u.confirm("Skip existing outputs?", False)
+    skip_ex = len(files) > 1 and utils.confirm("Skip existing outputs?", False)
 
     fmt_map = {}
     raw_pairs = []
@@ -108,15 +120,15 @@ def main():
         dst = out / (f.relative_to(root).with_suffix(ext) if root else Path(f"{f.stem}{ext}"))
         raw_pairs.append((f, dst))
         fmt_map[f] = fmt
-    jobs = _u.dedupe_pairs(raw_pairs)
+    jobs = utils.dedupe_pairs(raw_pairs)
 
-    ok, resumed, failed, elapsed = _u.run_parallel_jobs(
+    ok, resumed, failed, elapsed = utils.run_parallel_jobs(
         jobs, lambda s, d: convert_img(s, d, fmt_map[s], quality, max_size),
         "Converting", unit="img/s", skip_existing=skip_ex, shrink_mupdf=False,
     )
     extra = f", {resumed} skipped (already existed)" if resumed else ""
     print(f"\nConverted {ok}/{len(jobs)} image(s) in {elapsed:.1f}s{extra}!")
-    _u.print_failures(failed, "image(s)")
+    utils.print_failures(failed, "image(s)")
 
 
 if __name__ == "__main__":

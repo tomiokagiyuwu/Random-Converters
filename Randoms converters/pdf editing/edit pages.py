@@ -7,13 +7,20 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
 
-_blanks = _u.load_tool("remove blank pages.py")
+
+utils = _load_utils()
+
+_blanks = utils.load_tool("remove blank pages.py")
 
 
 def edit_one(
@@ -23,18 +30,18 @@ def edit_one(
         total = doc.page_count
         removed = 0
         if act == "1":
-            pages, errs = _u.parse_page_spec(spec, total)
+            pages, errs = utils.parse_page_spec(spec, total)
             if errs:
                 raise ValueError("; ".join(errs))
             for i in pages:
                 doc[i].set_rotation((doc[i].rotation + angle) % 360)
         elif act == "2":
-            order, errs = _u.parse_page_spec(spec, total, allow_duplicates=True)
+            order, errs = utils.parse_page_spec(spec, total, allow_duplicates=True)
             if errs:
                 raise ValueError("; ".join(errs))
             doc.select(order)
         elif act == "3":
-            drop_list, errs = _u.parse_page_spec(spec, total)
+            drop_list, errs = utils.parse_page_spec(spec, total)
             if errs:
                 raise ValueError("; ".join(errs))
             drop = set(drop_list)
@@ -51,7 +58,7 @@ def edit_one(
             keep = [i for i in range(total) if i not in set(blanks)] or [0]
             removed = total - len(keep)
             doc.select(keep)
-        _u.atomic_pdf_save(doc, out, garbage=3, deflate=True)
+        utils.atomic_pdf_save(doc, out, garbage=3, deflate=True)
         return removed
 
 
@@ -61,7 +68,7 @@ def main():
     mode = input("Choose (1/2/3): ").strip()
 
     if mode == "1":
-        src = _u.prompt_pdf("PDF file path: ")
+        src = utils.prompt_pdf("PDF file path: ")
         if not src:
             return
         with pymupdf.open(str(src)) as probe:
@@ -72,16 +79,16 @@ def main():
         if act not in ("1", "2", "3", "4"):
             print("Invalid choice.")
             return
-        out = _u.prompt_output_file("Output PDF path: ", src, ".pdf", "_edited")
+        out = utils.prompt_output_file("Output PDF path: ", src, ".pdf", "_edited")
         if not out:
             return
         files = [(src, out)]
     elif mode in ("2", "3"):
-        src_dir = _u.prompt_dir("Source folder: ")
-        out_dir = _u.prompt_dir("Output folder: ", must_exist=False) if src_dir else None
+        src_dir = utils.prompt_dir("Source folder: ")
+        out_dir = utils.prompt_dir("Output folder: ", must_exist=False) if src_dir else None
         if not src_dir or not out_dir:
             return
-        pdfs = _u.collect_pdfs(src_dir, recursive=(mode == "3"), exclude_dir=out_dir)
+        pdfs = utils.collect_pdfs(src_dir, recursive=(mode == "3"), exclude_dir=out_dir)
         if not pdfs:
             print("No PDF files found.")
             return
@@ -120,13 +127,13 @@ def main():
             print("Failed:", e)
         return
 
-    skip_ex = _u.confirm("Skip existing outputs?", False)
-    ok, resumed, failed, elapsed = _u.run_parallel_jobs(
+    skip_ex = utils.confirm("Skip existing outputs?", False)
+    ok, resumed, failed, elapsed = utils.run_parallel_jobs(
         files, lambda s, d: edit_one(s, d, act, spec=spec, angle=angle), "Editing", skip_existing=skip_ex
     )
     extra = f", {resumed} skipped" if resumed else ""
     print(f"\nEdited {ok}/{len(files)} PDF(s) in {elapsed:.1f}s{extra}!")
-    _u.print_failures(failed)
+    utils.print_failures(failed)
 
 
 if __name__ == "__main__":

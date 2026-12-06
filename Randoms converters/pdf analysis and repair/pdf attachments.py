@@ -7,11 +7,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def list_attachments(src: Path) -> list[dict]:
@@ -35,7 +42,7 @@ def extract_attachments(src: Path, out_dir: Path) -> list[Path]:
         for name in doc.embfile_names():
             info = doc.embfile_info(name)
             fname = Path(info.get("filename") or name).name
-            dst = _u.unique_path(out_dir / fname)
+            dst = utils.unique_path(out_dir / fname)
             dst.write_bytes(doc.embfile_get(name))
             saved.append(dst)
     return saved
@@ -56,7 +63,7 @@ def embed_attachments(src: Path, out: Path, files: list[Path]) -> int:
             doc.embfile_add(key, f.read_bytes(), filename=f.name)
             existing.add(key)
             added += 1
-        _u.atomic_pdf_save(doc, out, garbage=2, deflate=True)
+        utils.atomic_pdf_save(doc, out, garbage=2, deflate=True)
         return added
 
 
@@ -65,13 +72,13 @@ def remove_attachments(src: Path, out: Path) -> int:
         names = list(doc.embfile_names())
         for name in names:
             doc.embfile_del(name)
-        _u.atomic_pdf_save(doc, out, garbage=4, deflate=True)
+        utils.atomic_pdf_save(doc, out, garbage=4, deflate=True)
         return len(names)
 
 
 def main():
     print("\n=== PDF ATTACHMENTS MANAGER ===")
-    src = _u.prompt_pdf("PDF file path: ")
+    src = utils.prompt_pdf("PDF file path: ")
     if not src:
         return
 
@@ -79,7 +86,7 @@ def main():
     print(f"\nEmbedded attachments ({len(items)}):")
     if items:
         for i, it in enumerate(items, 1):
-            print(f"  {i}. {it['filename']} ({_u.format_size(it['size'])})" + (f" — {it['desc']}" if it["desc"] else ""))
+            print(f"  {i}. {it['filename']} ({utils.format_size(it['size'])})" + (f" - {it['desc']}" if it["desc"] else ""))
     else:
         print("  (None)")
 
@@ -94,7 +101,7 @@ def main():
             if not items:
                 print("No attachments to extract.")
                 return
-            out_dir = _u.prompt_dir("Output folder: ", must_exist=False)
+            out_dir = utils.prompt_dir("Output folder: ", must_exist=False)
             if not out_dir:
                 return
             saved = extract_attachments(src, out_dir)
@@ -106,7 +113,7 @@ def main():
             if not valid:
                 print("No valid files found.")
                 return
-            out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_attached")
+            out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_attached")
             if not out:
                 return
             n = embed_attachments(src, out, valid)
@@ -115,9 +122,9 @@ def main():
             if not items:
                 print("No attachments to remove.")
                 return
-            if not _u.confirm(f"Remove all {len(items)} attachment(s) into a new PDF?", False):
+            if not utils.confirm(f"Remove all {len(items)} attachment(s) into a new PDF?", False):
                 return
-            out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_no_attachments")
+            out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_no_attachments")
             if not out:
                 return
             n = remove_attachments(src, out)

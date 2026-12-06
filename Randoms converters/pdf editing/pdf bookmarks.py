@@ -8,11 +8,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def detect_heading_toc(src: Path, max_entries: int = 200) -> list[list]:
@@ -56,7 +63,7 @@ def detect_heading_toc(src: Path, max_entries: int = 200) -> list[list]:
 def save_toc(src: Path, out: Path, toc: list[list]) -> int:
     with pymupdf.open(str(src)) as doc:
         doc.set_toc(toc)
-        _u.atomic_pdf_save(doc, out, garbage=1, deflate=False)
+        utils.atomic_pdf_save(doc, out, garbage=1, deflate=False)
         return len(toc)
 
 
@@ -72,7 +79,7 @@ def print_toc(toc: list[list]) -> None:
 
 def main():
     print("\n=== PDF BOOKMARKS / TABLE OF CONTENTS ===")
-    src = _u.prompt_pdf("PDF file path: ")
+    src = utils.prompt_pdf("PDF file path: ")
     if not src:
         return
 
@@ -96,7 +103,7 @@ def main():
         if not toc:
             print("Nothing to export.")
             return
-        out_txt = _u.prompt_output_file("Output text path (Enter for auto): ", src, ".txt", "_toc")
+        out_txt = utils.prompt_output_file("Output text path (Enter for auto): ", src, ".txt", "_toc")
         if out_txt:
             lines = [f"{'  ' * (max(1, l) - 1)}{t} ... p.{p}" for l, t, p in toc]
             out_txt.parent.mkdir(parents=True, exist_ok=True)
@@ -112,7 +119,7 @@ def main():
             return
         print(f"\nDetected {len(new_toc)} heading(s):")
         print_toc(new_toc)
-        if not _u.confirm("Save these bookmarks into a new PDF?", True):
+        if not utils.confirm("Save these bookmarks into a new PDF?", True):
             return
     elif act == "3":
         print(f"Enter entries as 'page: Title' (1-{total}), blank line to finish:")
@@ -134,14 +141,14 @@ def main():
             print("No bookmarks added.")
             return
     elif act == "4":
-        if not _u.confirm("Clear all bookmarks in the new PDF?", False):
+        if not utils.confirm("Clear all bookmarks in the new PDF?", False):
             return
         new_toc = []
     else:
         print("Invalid choice.")
         return
 
-    out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_bookmarked")
+    out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", "_bookmarked")
     if not out:
         return
     t0 = time.perf_counter()

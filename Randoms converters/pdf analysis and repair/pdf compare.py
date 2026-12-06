@@ -234,13 +234,13 @@ def format_report(res: ComparisonResult) -> str:
             continue
         lines.append("")
         if d.status == "only_in_a":
-            lines.append(f"### Page {d.page_num} — Removed Page (only in Document A)")
+            lines.append(f"### Page {d.page_num} - Removed Page (only in Document A)")
             for ln in d.removed_lines[:20]:
                 lines.append(f"  - `- {ln}`")
             if len(d.removed_lines) > 20:
                 lines.append(f"  - ... (+{len(d.removed_lines) - 20} more lines)")
         elif d.status == "only_in_b":
-            lines.append(f"### Page {d.page_num} — Added Page (only in Document B)")
+            lines.append(f"### Page {d.page_num} - Added Page (only in Document B)")
             for ln in d.added_lines[:20]:
                 lines.append(f"  - `+ {ln}`")
             if len(d.added_lines) > 20:
@@ -248,7 +248,7 @@ def format_report(res: ComparisonResult) -> str:
         elif d.status == "visual_only_diff":
             reason = "page dimensions changed" if d.size_changed else f"{d.visual_diff_pct:.2f}% pixel change"
             lines.append(
-                f"### Page {d.page_num} — Visual Difference Only (identical extracted text; {reason})"
+                f"### Page {d.page_num} - Visual Difference Only (identical extracted text; {reason})"
             )
         else:
             kind = (
@@ -256,7 +256,7 @@ def format_report(res: ComparisonResult) -> str:
                 if d.status == "text_and_visual_diff"
                 else "Text Difference Only"
             )
-            lines.append(f"### Page {d.page_num} — {kind}")
+            lines.append(f"### Page {d.page_num} - {kind}")
             if d.modified_pairs:
                 lines.append("  **Modified lines:**")
                 for old, new in d.modified_pairs[:15]:

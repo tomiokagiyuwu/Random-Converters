@@ -7,11 +7,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 # (cols, rows, landscape_sheet)
 LAYOUTS = {
@@ -52,13 +59,13 @@ def nup_pdf(
                 sheet.show_pdf_page(cell, src_doc, idx, keep_proportion=True)
                 if draw_border:
                     sheet.draw_rect(cell, color=(0.75, 0.75, 0.75), width=0.5)
-        _u.atomic_pdf_save(out_doc, out, garbage=2, deflate=True)
+        utils.atomic_pdf_save(out_doc, out, garbage=2, deflate=True)
         return out_doc.page_count
 
 
 def main():
     print("\n=== N-UP PAGES PER SHEET (PRINT HANDOUTS) ===")
-    src = _u.prompt_pdf("PDF file path: ")
+    src = utils.prompt_pdf("PDF file path: ")
     if not src:
         return
 
@@ -69,9 +76,9 @@ def main():
         return
 
     paper = "letter" if input("Paper size (1. A4 [default] / 2. Letter): ").strip() == "2" else "a4"
-    borders = _u.confirm("Draw thin border around each page?", True)
+    borders = utils.confirm("Draw thin border around each page?", True)
 
-    out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", f"_{per}up")
+    out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", f"_{per}up")
     if not out:
         return
 

@@ -7,11 +7,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 MM_TO_PT = 72.0 / 25.4
 
@@ -45,7 +52,7 @@ def crop_pdf(
                     for half in (left, right):
                         np = out_doc.new_page(width=half.width, height=half.height)
                         np.show_pdf_page(np.rect, src_doc, pg.number, clip=half)
-                _u.atomic_pdf_save(out_doc, out, garbage=2, deflate=True)
+                utils.atomic_pdf_save(out_doc, out, garbage=2, deflate=True)
                 return out_doc.page_count
 
         pad = padding_mm * MM_TO_PT
@@ -65,13 +72,13 @@ def crop_pdf(
             if crop.width > 10 and crop.height > 10:
                 pg.set_cropbox(crop)
 
-        _u.atomic_pdf_save(src_doc, out, garbage=1, deflate=False)
+        utils.atomic_pdf_save(src_doc, out, garbage=1, deflate=False)
         return src_doc.page_count
 
 
 def main():
     print("\n=== CROP PDF & SPLIT SPREADS ===")
-    src = _u.prompt_pdf("PDF file path: ")
+    src = utils.prompt_pdf("PDF file path: ")
     if not src:
         return
 
@@ -109,7 +116,7 @@ def main():
         return
 
     suffix = "_split_spread" if mode == "split_spread" else "_cropped"
-    out = _u.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", suffix)
+    out = utils.prompt_output_file("Output PDF path (Enter for auto): ", src, ".pdf", suffix)
     if not out:
         return
 

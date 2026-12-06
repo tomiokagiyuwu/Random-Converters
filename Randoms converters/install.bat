@@ -56,7 +56,7 @@ if errorlevel 1 (
 
 echo.
 echo Installing optimized core libraries from requirements.txt...
-"%PY_EXE%" -m pip install -r "%~dp0requirements.txt"
+"%PY_EXE%" -m pip install --no-cache-dir -r "%~dp0requirements.txt"
 if errorlevel 1 (
     echo.
     echo [ERROR] Failed to install core libraries from requirements.txt.
@@ -68,17 +68,17 @@ if errorlevel 1 (
 if "%INSTALL_MODE%"=="2" (
     echo.
     echo Installing CPU-only PyTorch ^(lightweight, avoids 3 GB CUDA download^) and Transformers...
-    "%PY_EXE%" -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+    "%PY_EXE%" -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
     if errorlevel 1 (
         echo [WARNING] CPU PyTorch index failed; falling back to default PyPI torch...
-        "%PY_EXE%" -m pip install torch
+        "%PY_EXE%" -m pip install --no-cache-dir torch
         if errorlevel 1 (
             echo [ERROR] Failed to install torch.
             pause
             exit /b 1
         )
     )
-    "%PY_EXE%" -m pip install transformers
+    "%PY_EXE%" -m pip install --no-cache-dir transformers
     if errorlevel 1 (
         echo [ERROR] Failed to install transformers.
         pause

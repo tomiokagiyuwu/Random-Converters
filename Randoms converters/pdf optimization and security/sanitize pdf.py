@@ -7,11 +7,18 @@ import time
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def sanitize_pdf(
@@ -53,7 +60,7 @@ def sanitize_pdf(
                     except Exception:
                         pass
 
-        _u.atomic_pdf_save(doc, out, garbage=4, deflate=True, clean=True)
+        utils.atomic_pdf_save(doc, out, garbage=4, deflate=True, clean=True)
 
     return {
         "old_size": old_size,
@@ -66,40 +73,40 @@ def sanitize_pdf(
 
 def main():
     print("\n=== PDF PRIVACY SANITIZER ===")
-    jobs = _u.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf", suffix="_sanitized")
+    jobs = utils.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf", suffix="_sanitized")
     if not jobs:
         if jobs == []:
             print("No PDF files found.")
         return
 
-    rm_annots = _u.confirm("Remove comments & annotations?", True)
-    rm_attach = _u.confirm("Remove embedded file attachments?", True)
-    rm_links = _u.confirm("Also remove clickable hyperlinks?", False)
+    rm_annots = utils.confirm("Remove comments & annotations?", True)
+    rm_attach = utils.confirm("Remove embedded file attachments?", True)
+    rm_links = utils.confirm("Also remove clickable hyperlinks?", False)
 
     if len(jobs) == 1:
         src, dst = jobs[0]
-        dst = _u.resolve_output_file(dst, src, ".pdf", "_sanitized", interactive=True)
+        dst = utils.resolve_output_file(dst, src, ".pdf", "_sanitized", interactive=True)
         if not dst:
             return
         t0 = time.perf_counter()
         try:
             st = sanitize_pdf(src, dst, remove_annotations=rm_annots, remove_attachments=rm_attach, remove_links=rm_links)
             print(f"\nSanitized in {time.perf_counter() - t0:.2f}s -> {dst}")
-            print(f"  Size       : {_u.format_size(st['old_size'])} -> {_u.format_size(st['new_size'])}")
+            print(f"  Size       : {utils.format_size(st['old_size'])} -> {utils.format_size(st['new_size'])}")
             print(f"  Cleared    : {st['meta_fields_cleared']} metadata field(s), {st['annotations_removed']} annotation(s), {st['attachments_removed']} attachment(s), JS/XMP/thumbnails")
         except Exception as e:
             print("Sanitization failed:", e)
         return
 
-    skip_ex = _u.confirm("Skip existing outputs?", False)
-    ok, resumed, failed, elapsed = _u.run_parallel_jobs(
+    skip_ex = utils.confirm("Skip existing outputs?", False)
+    ok, resumed, failed, elapsed = utils.run_parallel_jobs(
         jobs,
         lambda s, d: sanitize_pdf(s, d, remove_annotations=rm_annots, remove_attachments=rm_attach, remove_links=rm_links),
         "Sanitizing", skip_existing=skip_ex,
     )
     extra = f", {resumed} skipped" if resumed else ""
     print(f"\nSanitized {ok}/{len(jobs)} PDF(s) in {elapsed:.1f}s{extra}!")
-    _u.print_failures(failed)
+    utils.print_failures(failed)
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ prompt_output_file = _u.prompt_output_file
 prompt_pdf = _u.prompt_pdf
 resolve_output_file = _u.resolve_output_file
 
-BULLET_RE = re.compile(r"^\s*([•●▪◦‣–—\-*])\s+(.*)$")
+BULLET_RE = re.compile(r"^\s*([•●▪◦‣--\-*])\s+(.*)$")
 NUM_LIST_RE = re.compile(r"^\s*(\d+[.)]|[a-zA-Z][.)])\s+(.*)$")
 
 
@@ -276,7 +276,7 @@ def main():
             n, scanned = pdf_to_markdown(src, out, page_indices=pages, include_page_breaks=breaks)
             print(f"\nConverted {n} page(s) in {time.perf_counter() - t0:.1f}s -> {out}")
             if scanned:
-                print("Note: Very little embedded text was found. This PDF may be scanned — use OCR instead.")
+                print("Note: Very little embedded text was found. This PDF may be scanned - use OCR instead.")
         except Exception as e:
             print("Conversion failed:", e)
         return

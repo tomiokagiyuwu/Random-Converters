@@ -6,23 +6,30 @@ import sys
 
 import pymupdf
 
-_s = importlib.util.spec_from_file_location("_pdftool_pdf_utils", Path(__file__).resolve().parents[1] / "pdf utils.py")
-_u = sys.modules.get("_pdftool_pdf_utils") or importlib.util.module_from_spec(_s)
-if "_pdftool_pdf_utils" not in sys.modules:
-    sys.modules["_pdftool_pdf_utils"] = _u
-    _s.loader.exec_module(_u)
+def _load_utils():
+    if "_pdftool_pdf_utils" in sys.modules:
+        return sys.modules["_pdftool_pdf_utils"]
+    utils_path = Path(__file__).resolve().parents[1] / "pdf utils.py"
+    spec = importlib.util.spec_from_file_location("_pdftool_pdf_utils", utils_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_pdftool_pdf_utils"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+utils = _load_utils()
 
 
 def lock_pdf(src: Path, dst: Path, pw: str) -> None:
     with pymupdf.open(str(src)) as doc:
-        _u.atomic_pdf_save(doc, dst, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=pw, owner_pw=pw)
+        utils.atomic_pdf_save(doc, dst, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=pw, owner_pw=pw)
 
 
 def unlock_pdf(src: Path, dst: Path, pw: str) -> None:
     with pymupdf.open(str(src)) as doc:
         if doc.is_encrypted and not doc.authenticate(pw):
             raise ValueError("Wrong password.")
-        _u.atomic_pdf_save(doc, dst, encryption=pymupdf.PDF_ENCRYPT_NONE)
+        utils.atomic_pdf_save(doc, dst, encryption=pymupdf.PDF_ENCRYPT_NONE)
 
 
 def main():
@@ -33,7 +40,7 @@ def main():
         print("Invalid choice.")
         return
 
-    jobs = _u.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf")
+    jobs = utils.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf")
     if not jobs:
         if jobs == []:
             print("No PDF files found.")
@@ -44,15 +51,15 @@ def main():
         print("Password cannot be empty.")
         return
 
-    skip_ex = len(jobs) > 1 and _u.confirm("Skip existing outputs?", default=False)
+    skip_ex = len(jobs) > 1 and utils.confirm("Skip existing outputs?", default=False)
     fn = lock_pdf if act == "1" else unlock_pdf
     verb = "Encrypting" if act == "1" else "Decrypting"
-    ok, resumed, failed, elapsed = _u.run_parallel_jobs(
+    ok, resumed, failed, elapsed = utils.run_parallel_jobs(
         jobs, lambda s, d: fn(s, d, pw), verb, skip_existing=skip_ex
     )
     extra = f", {resumed} skipped (already existed)" if resumed else ""
     print(f"\nProcessed {ok}/{len(jobs)} PDF(s) in {elapsed:.1f}s{extra}.")
-    _u.print_failures(failed)
+    utils.print_failures(failed)
 
 
 if __name__ == "__main__":
