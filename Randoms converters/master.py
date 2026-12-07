@@ -142,6 +142,9 @@ def main() -> None:
     pdf_auto_deskew = _tool("pdf editing/pdf auto deskew.py", "pymupdf", "cv2", "numpy", "PIL")
     pdf_duplex_helper = _tool("pdf editing/pdf duplex helper.py", "pymupdf")
     pdf_contact_sheet = _tool("pdf editing/pdf contact sheet.py", "pymupdf")
+    pdf_margins_bleed = _tool("pdf editing/pdf margins and bleed.py", "pymupdf")
+    pdf_page_labels = _tool("pdf editing/pdf page labels.py", "pymupdf")
+    pdf_grid_notes = _tool("pdf editing/pdf grid and notes paper.py", "pymupdf")
 
     # PDF security and optimization
     protect_pdf = _tool("pdf optimization and security/protect pdf.py", "pymupdf")
@@ -159,6 +162,9 @@ def main() -> None:
     pdf_password_recovery = _tool("pdf optimization and security/pdf password recovery.py", "pymupdf")
     pdf_grayscale_converter = _tool("pdf optimization and security/pdf grayscale converter.py", "pymupdf", "PIL", "numpy")
     pdf_image_optimizer = _tool("pdf optimization and security/pdf image optimizer.py", "pymupdf", "PIL")
+    pdf_expiry_notice = _tool("pdf optimization and security/pdf expiry and notice stamper.py", "pymupdf")
+    pdf_selective_rasterizer = _tool("pdf optimization and security/pdf selective rasterizer.py", "pymupdf")
+    pdf_link_script_auditor = _tool("pdf optimization and security/pdf link and script auditor.py", "pymupdf")
 
     # OCR, text, and image tools
     ocr_text = _tool("text and ocr/ocr.py", "pymupdf", "PIL", "pytesseract", "cv2", "numpy")
@@ -168,6 +174,9 @@ def main() -> None:
     text_diff_cleaner = _tool("text and ocr/text diff cleaner.py")
     pdf_text_extractor = _tool("text and ocr/pdf text extractor.py", "pymupdf")
     subtitle_transcript = _tool("text and ocr/subtitle transcript tool.py")
+    log_file_analyzer = _tool("text and ocr/log file analyzer.py")
+    encoding_newline_fixer = _tool("text and ocr/encoding and newline fixer.py")
+    markdown_toc_links = _tool("text and ocr/markdown toc and link checker.py")
     image_converter = _tool("image tools/image converter.py", "PIL")
     image_editor = _tool("image tools/image editor.py", "PIL", "numpy")
     document_scanner = _tool("image tools/document scanner.py", "PIL", "cv2", "numpy", "pymupdf")
@@ -178,6 +187,9 @@ def main() -> None:
     color_palette_analyzer = _tool("image tools/color palette analyzer.py", "numpy", "PIL")
     icon_favicon_generator = _tool("image tools/icon favicon generator.py", "PIL")
     image_splitter_slicer = _tool("image tools/image splitter slicer.py", "PIL")
+    image_sprite_sheet = _tool("image tools/image sprite sheet builder.py", "PIL")
+    image_border_polaroid = _tool("image tools/image border and polaroid styler.py", "PIL")
+    image_ascii_art = _tool("image tools/image ascii art converter.py", "PIL")
 
     # Office tools
     excel_tools = _tool("office converters/excel tools.py", "openpyxl")
@@ -190,6 +202,9 @@ def main() -> None:
     excel_report_builder = _tool("office converters/excel report builder.py", "openpyxl")
     word_diff_extractor = _tool("office converters/word diff extractor.py", "docx")
     invoice_receipt_generator = _tool("office converters/invoice receipt generator.py", "pymupdf")
+    csv_sql_query = _tool("office converters/csv sql query tool.py")
+    word_template_filler = _tool("office converters/word template filler.py", "docx")
+    excel_sheet_merger_splitter = _tool("office converters/excel sheet merger splitter.py", "openpyxl")
 
     # Analysis and repair
     pdf_info = _tool("pdf analysis and repair/pdf info.py", "pymupdf")
@@ -204,6 +219,9 @@ def main() -> None:
     pdf_health_checker = _tool("pdf analysis and repair/pdf health checker.py", "pymupdf")
     pdf_toc_analyzer = _tool("pdf analysis and repair/pdf table of contents analyzer.py", "pymupdf")
     pdf_duplicate_detector = _tool("pdf analysis and repair/pdf duplicate detector.py", "pymupdf", "numpy")
+    pdf_page_size_auditor = _tool("pdf analysis and repair/pdf page size auditor.py", "pymupdf")
+    pdf_word_index_builder = _tool("pdf analysis and repair/pdf word index builder.py", "pymupdf")
+    pdf_annotation_exporter = _tool("pdf analysis and repair/pdf annotation exporter.py", "pymupdf")
 
     # Automation
     batch_processor = _tool(
@@ -218,6 +236,9 @@ def main() -> None:
     file_splitter_joiner = _tool("automation/file splitter joiner.py")
     checksum_verifier = _tool("automation/checksum verifier.py")
     folder_report_exporter = _tool("automation/folder report exporter.py")
+    empty_temp_cleaner = _tool("automation/empty folder and temp cleaner.py")
+    file_age_size_finder = _tool("automation/file age and size finder.py")
+    env_config_validator = _tool("automation/env and config validator.py")
 
     menus = {
         "1": ("PDF CONVERSION", [
@@ -267,6 +288,9 @@ def main() -> None:
             ("Custom Headers, Footers & Bates", add_header_footer),
             ("Watermark PDF (Text / Image / Tiled / Layer)", watermark_pdf),
             ("Edit PDF Pages (All-in-One)", edit_pages),
+            ("Print Bleed, Crop Marks & Binding Gutter", pdf_margins_bleed),
+            ("PDF Page Labels Editor (Roman / Arabic / Prefix)", pdf_page_labels),
+            ("Grid, Lined, Dot & Cornell Notes Paper Generator", pdf_grid_notes),
         ]),
         "3": ("PDF SECURITY", [
             ("Encrypt / Decrypt PDF", protect_pdf),
@@ -278,11 +302,14 @@ def main() -> None:
             ("Watermark, Stamp & Annotation Cleaner", pdf_remove_watermarks),
             ("Privacy Sanitizer (Strip Metadata & Scripts)", sanitize_pdf),
             ("Flatten Forms / Rasterize PDF", flatten_pdf),
+            ("Expiry & Compliance Notice Stamper", pdf_expiry_notice),
+            ("Link, JavaScript & Active Content Auditor", pdf_link_script_auditor),
         ]),
         "4": ("PDF COMPRESSION & OPTIMIZATION", [
             ("Compress PDF (Presets)", compress_pdf),
             ("Target File-Size Compressor (e.g. Under 2 MB)", compress_to_size),
             ("Selective In-Place Image Optimizer (Keep Vector Text Sharp)", pdf_image_optimizer),
+            ("Selective Page Rasterizer (Flatten Specific Pages)", pdf_selective_rasterizer),
             ("Grayscale & Pure 1-Bit Black-and-White PDF Converter", pdf_grayscale_converter),
             ("Web Optimizer (Linearize, Grayscale/B&W & Size Audit)", optimize_web),
             ("PDF to PDF/A (Archival 1b/2b/3b & Validator)", pdf_to_pdfa),
@@ -299,6 +326,9 @@ def main() -> None:
             ("Regex & Entity Batch Extractor (Emails, URLs, Phones, Dates)", regex_batch_extractor),
             ("Text Diff Viewer & PDF Copy-Paste Line-Wrap Cleaner", text_diff_cleaner),
             ("Subtitle & Transcript Studio (SRT <-> VTT <-> TXT/PDF, Resync)", subtitle_transcript),
+            ("Log File Analyzer & Error Summarizer", log_file_analyzer),
+            ("Text Encoding & Newline Normalizer (UTF-8 / LF / CRLF)", encoding_newline_fixer),
+            ("Markdown TOC Generator & Local Link Checker", markdown_toc_links),
         ]),
         "6": ("IMAGE PROCESSING", [
             ("Image Converter & Compressor", image_converter),
@@ -308,6 +338,9 @@ def main() -> None:
             ("Color Palette Analyzer, Swatch Card & Colorblindness Simulator", color_palette_analyzer),
             ("Icon & Favicon Suite Generator (.ico + Web/App PNGs)", icon_favicon_generator),
             ("Image Grid Slicer, Carousel Splitter & Frame Styler", image_splitter_slicer),
+            ("Sprite Sheet Builder & Unpacker (PNG + JSON Map)", image_sprite_sheet),
+            ("Border, Polaroid Frame & Drop-Shadow Card Styler", image_border_polaroid),
+            ("Image to ASCII Art Converter (TXT / Colored HTML)", image_ascii_art),
             ("Document Scanner & Enhancer (Deskew, Shadow Removal, B&W)", document_scanner),
             ("Image Collage, Contact Sheet, Stitcher & GIF/WebP Maker", image_collage),
             ("Image Metadata / EXIF Stripper & Visual Duplicate Finder", image_metadata),
@@ -330,12 +363,18 @@ def main() -> None:
             ("Remove Blank Pages", remove_blank_pages),
             ("PDF Search", pdf_search),
             ("PDF Repair", pdf_repair),
+            ("PDF Page Size & Orientation Auditor", pdf_page_size_auditor),
+            ("PDF Back-of-Book Word Index Builder", pdf_word_index_builder),
+            ("PDF Annotation & Highlight Exporter (MD/CSV/JSON)", pdf_annotation_exporter),
         ]),
         "8": ("OFFICE DOCUMENT TOOLS", [
             ("Word (.docx) Toolkit (Merge, MD/HTML, Find & Replace)", word_tools),
+            ("Word (.docx) Template Filler ({{placeholder}} -> DOCX)", word_template_filler),
             ("Word (.docx) Diff Comparator, Table Extractor & Outline Stats", word_diff_extractor),
             ("Excel & CSV Toolkit (Merge, Split, Convert, Clean & Dedupe)", excel_tools),
+            ("Excel Sheet Merger & Splitter (Multi-Sheet / Stacked / CSV)", excel_sheet_merger_splitter),
             ("Excel Diff Comparator, Formula Auditor & Summary Builder", excel_report_builder),
+            ("CSV / TSV SQL Query Tool (SQLite -> CSV/JSON)", csv_sql_query),
             ("Universal Data Converter (JSON <-> CSV <-> TSV <-> XLSX <-> MD/HTML)", data_format_converter),
             ("Markdown Studio (MD -> Styled HTML / PDF / DOCX)", markdown_studio),
             ("Invoice / Receipt / Quote PDF Generator", invoice_receipt_generator),
@@ -356,6 +395,9 @@ def main() -> None:
             ("File Splitter & Joiner (Fixed-Size Chunks + SHA-256)", file_splitter_joiner),
             ("Checksum Generator & Integrity Verifier (MD5/SHA-1/256/512)", checksum_verifier),
             ("Folder Disk Usage & Inventory Reporter (CSV/JSON/HTML)", folder_report_exporter),
+            ("Empty Folder & Temp File Cleaner", empty_temp_cleaner),
+            ("File Age & Size Finder (Largest / Oldest / Thresholds)", file_age_size_finder),
+            ("Env & Config Validator (.env Diff + JSON/INI/TOML Check)", env_config_validator),
             ("Toolkit Cache Cleaner (Pycache, Temps & OCR Cache)", clean_cache),
         ]),
     }

@@ -39,6 +39,25 @@ def scan_encrypted_pdfs(folder: Path, *, recursive: bool = True) -> list[tuple[P
     return out
 
 
+MAX_WORDLIST_CANDIDATES = 100_000
+
+
+def _iter_wordlist(path: Path, max_lines: int = MAX_WORDLIST_CANDIDATES) -> tuple[list[str], bool]:
+    """Stream candidate passwords up to max_lines to prevent memory exhaustion on huge files."""
+    out: list[str] = []
+    truncated = False
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            s = line.strip()
+            if not s:
+                continue
+            if len(out) >= max_lines:
+                truncated = True
+                break
+            out.append(s)
+    return out, truncated
+
+
 def try_passwords(pdf_path: Path, candidates: list[str]) -> str | None:
     """Test user-supplied candidate passwords against an encrypted PDF; returns matching password or None."""
     with pymupdf.open(str(pdf_path)) as doc:
@@ -79,7 +98,9 @@ def main() -> None:
             if not wl or not wl.is_file():
                 print("Error: Wordlist file not found.")
                 return
-            candidates = [ln.strip() for ln in wl.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
+            candidates, truncated = _iter_wordlist(wl)
+            if truncated:
+                print(f"Notice: Wordlist capped at {MAX_WORDLIST_CANDIDATES:,} entries for safety.")
         else:
             raw = input("Enter candidate passwords separated by commas: ")
             candidates = [p.strip() for p in raw.split(",") if p.strip()]
@@ -96,7 +117,9 @@ def main() -> None:
             out = utils.prompt_output_file("Output unlocked PDF (Enter for auto): ", src, ".pdf", "_unlocked")
             if out:
                 with pymupdf.open(str(src)) as doc:
-                    doc.authenticate(found)
+                    if not doc.authenticate(found):
+                        print("Error: Password authentication failed during save.")
+                        return
                     utils.atomic_pdf_save(doc, out, encryption=pymupdf.PDF_ENCRYPT_NONE, garbage=3, deflate=True)
                 print(f"Saved unlocked PDF: {out}")
     else:

@@ -53,11 +53,35 @@ def create_zip(
     return len(files), raw_bytes, out_zip.stat().st_size
 
 
-def safe_extract_archive(archive: Path, out_dir: Path, *, exts: tuple[str, ...] | None = None) -> int:
-    """Extract ZIP or TAR archive safely (prevents path traversal / Zip-Slip)."""
+DEFAULT_MAX_EXTRACT_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB zip-bomb fail-safe
+
+
+def _copy_bounded(src_f, dst_f, remaining: int) -> int:
+    """Copy bytes from src_f to dst_f while enforcing a cumulative max-bytes cap."""
+    written = 0
+    while True:
+        chunk = src_f.read(1 << 20)
+        if not chunk:
+            break
+        written += len(chunk)
+        if written > remaining:
+            raise ValueError("Blocked extraction: archive exceeds maximum allowed uncompressed size (possible decompression bomb).")
+        dst_f.write(chunk)
+    return written
+
+
+def safe_extract_archive(
+    archive: Path,
+    out_dir: Path,
+    *,
+    exts: tuple[str, ...] | None = None,
+    max_bytes: int = DEFAULT_MAX_EXTRACT_BYTES,
+) -> int:
+    """Extract ZIP or TAR archive safely (prevents path traversal / Zip-Slip & decompression bombs)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     base = out_dir.resolve()
     extracted = 0
+    total_written = 0
     low = archive.name.lower()
 
     if low.endswith(".zip"):
@@ -70,8 +94,12 @@ def safe_extract_archive(archive: Path, out_dir: Path, *, exts: tuple[str, ...] 
                 if exts and target.suffix.lower() not in exts:
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(m, "r") as src_f, open(target, "wb") as dst_f:
-                    shutil.copyfileobj(src_f, dst_f, length=1 << 20)
+                try:
+                    with zf.open(m, "r") as src_f, open(target, "wb") as dst_f:
+                        total_written += _copy_bounded(src_f, dst_f, max_bytes - total_written)
+                except ValueError:
+                    target.unlink(missing_ok=True)
+                    raise
                 extracted += 1
     elif any(low.endswith(s) for s in (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tar.xz")):
         with tarfile.open(archive, "r:*") as tf:
@@ -86,8 +114,12 @@ def safe_extract_archive(archive: Path, out_dir: Path, *, exts: tuple[str, ...] 
                 target.parent.mkdir(parents=True, exist_ok=True)
                 src_f = tf.extractfile(m)
                 if src_f is not None:
-                    with src_f, open(target, "wb") as dst_f:
-                        shutil.copyfileobj(src_f, dst_f, length=1 << 20)
+                    try:
+                        with src_f, open(target, "wb") as dst_f:
+                            total_written += _copy_bounded(src_f, dst_f, max_bytes - total_written)
+                    except ValueError:
+                        target.unlink(missing_ok=True)
+                        raise
                     extracted += 1
     else:
         raise ValueError(f"Unsupported archive format: {archive.suffix}")

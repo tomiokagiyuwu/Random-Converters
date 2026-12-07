@@ -140,6 +140,12 @@ def main():
     if choice not in ("1", "2"):
         print("Invalid choice.")
         return
+    if choice == "2" and not utils.confirm(
+        f"Delete entire .ocr_cache ({utils.format_size(info['ocr_total_bytes'])})? You will need to re-download the AI model.",
+        default=False,
+    ):
+        print("Cancelled.")
+        return
 
     res = clean_caches(
         clear_pycache=True,

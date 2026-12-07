@@ -102,6 +102,15 @@ def apply_permissions(
             user_pw=user_pw,
             permissions=perms,
         )
+    # Fail-safe verification: confirm encryption & owner/user passwords work on saved file
+    with pymupdf.open(str(dst)) as check:
+        enc_algo = (check.metadata or {}).get("encryption") or ""
+        if not (check.is_encrypted or enc_algo):
+            raise RuntimeError("Post-save verification failed: output PDF is not encrypted.")
+        if user_pw and not check.needs_pass:
+            raise RuntimeError("Post-save verification failed: open password was not enforced.")
+        if not check.authenticate(owner_pw):
+            raise RuntimeError("Post-save verification failed: owner password could not authenticate output.")
     return perms
 
 
@@ -128,7 +137,9 @@ def main():
             return
         info = inspect_security(src)
         if info["needs_open_password"]:
-            pw = input("PDF requires an open password to inspect: ").strip()
+            pw = utils.prompt_password("PDF requires an open password to inspect: ")
+            if not pw:
+                return
             info = inspect_security(src, password=pw)
             if not info["authenticated"]:
                 print("Wrong password.")
@@ -146,11 +157,23 @@ def main():
             if jobs == []:
                 print("No PDF files found.")
             return
-        owner_pw = input("Owner password (required to change permissions later): ").strip()
+        owner_pw = utils.prompt_password(
+            "Owner password (required to change permissions later): ", confirm_pw=True
+        )
         if not owner_pw:
-            print("Owner password cannot be empty.")
             return
-        user_pw = input("Open/view password (leave blank to allow viewing without password): ").strip()
+        user_pw = utils.prompt_password(
+            "Open/view password (leave blank to allow viewing without password): ",
+            allow_empty=True,
+            confirm_pw=False,
+        )
+        if user_pw is None:
+            return
+        if user_pw:
+            user_pw_confirm = utils.prompt_password("Confirm open/view password: ")
+            if user_pw_confirm != user_pw:
+                print("Error: Open/view passwords do not match. Operation cancelled.")
+                return
 
         print("\nChoose what viewers are ALLOWED to do:")
         allow_print = utils.confirm("  Allow printing?", True)
@@ -192,7 +215,9 @@ def main():
             if jobs == []:
                 print("No PDF files found.")
             return
-        pw = input("Password (press Enter if only owner-restricted): ").strip()
+        pw = utils.prompt_password("Password (press Enter if only owner-restricted): ", allow_empty=True)
+        if pw is None:
+            return
 
         if len(jobs) == 1:
             src, dst = jobs[0]

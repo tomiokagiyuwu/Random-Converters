@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlparse
 
 
 def _load_utils():
@@ -143,17 +144,21 @@ def html_file_to_pdf(
 
     if browser:
         styled = _inject_page_css(raw_html, paper=paper, landscape=landscape, margin_mm=margin_mm)
-        with tempfile.TemporaryDirectory(prefix="html2pdf_") as td:
-            # Keep base href so relative images/CSS in the source folder still load
-            base_tag = f'<base href="{src.parent.resolve().as_uri()}/">'
-            if "<head>" in styled.lower():
-                styled = re.sub(r"<head>", "<head>" + base_tag, styled, count=1, flags=re.IGNORECASE)
-            else:
-                styled = base_tag + styled
-            tmp_html = Path(td) / src.name
-            tmp_html.write_text(styled, encoding="utf-8")
-            _render_with_browser(tmp_html.resolve().as_uri(), dst, browser, no_headers=no_headers)
-        return browser.stem
+        try:
+            with tempfile.TemporaryDirectory(prefix="html2pdf_") as td:
+                # Keep base href so relative images/CSS in the source folder still load
+                base_tag = f'<base href="{src.parent.resolve().as_uri()}/">'
+                if "<head>" in styled.lower():
+                    styled = re.sub(r"<head>", "<head>" + base_tag, styled, count=1, flags=re.IGNORECASE)
+                else:
+                    styled = base_tag + styled
+                tmp_html = Path(td) / src.name
+                tmp_html.write_text(styled, encoding="utf-8")
+                _render_with_browser(tmp_html.resolve().as_uri(), dst, browser, no_headers=no_headers)
+            return browser.stem
+        except Exception:
+            # Fail-safe: fall back to offline PyMuPDF renderer if headless browser fails
+            pass
 
     _render_html_pymupdf(raw_html, dst, paper=paper, landscape=landscape, margin_mm=margin_mm)
     return "pymupdf"
@@ -168,8 +173,16 @@ def url_to_pdf(
 ) -> str:
     """Capture a live webpage URL to PDF via headless Edge/Chrome."""
     clean_url = url.strip()
-    if not clean_url.startswith(("http://", "https://")):
+    if not clean_url or any(ch in clean_url for ch in ("\r", "\n", "\x00")):
+        raise ValueError("Invalid URL.")
+    parsed_raw = urlparse(clean_url)
+    if parsed_raw.scheme and parsed_raw.scheme.lower() not in ("http", "https"):
+        raise ValueError(f"Blocked unsupported URL scheme '{parsed_raw.scheme}': only http:// and https:// are allowed.")
+    if not parsed_raw.scheme:
         clean_url = "https://" + clean_url
+    parsed = urlparse(clean_url)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or clean_url.startswith("-"):
+        raise ValueError("Invalid http/https URL.")
 
     browser = find_chromium_browser()
     if not browser:

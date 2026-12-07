@@ -21,9 +21,17 @@ utils.require_pkgs("pymupdf")
 
 import pymupdf
 
-def lock_pdf(src: Path, dst: Path, pw: str) -> None:
+def lock_pdf(src: Path, dst: Path, pw: str, *, open_pw: str = "") -> None:
+    if not pw:
+        raise ValueError("Password cannot be empty.")
     with pymupdf.open(str(src)) as doc:
+        if doc.needs_pass and not doc.authenticate(open_pw):
+            raise ValueError("Source PDF is already password-protected; unlock it first or provide current password.")
         utils.atomic_pdf_save(doc, dst, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=pw, owner_pw=pw)
+    # Fail-safe verification: confirm output is actually encrypted and opens with the given password
+    with pymupdf.open(str(dst)) as check:
+        if not (check.is_encrypted and check.needs_pass and check.authenticate(pw)):
+            raise RuntimeError("Post-encryption verification failed; output PDF did not verify with password.")
 
 
 def unlock_pdf(src: Path, dst: Path, pw: str) -> None:
@@ -31,6 +39,9 @@ def unlock_pdf(src: Path, dst: Path, pw: str) -> None:
         if doc.is_encrypted and not doc.authenticate(pw):
             raise ValueError("Wrong password.")
         utils.atomic_pdf_save(doc, dst, encryption=pymupdf.PDF_ENCRYPT_NONE)
+    with pymupdf.open(str(dst)) as check:
+        if check.needs_pass:
+            raise RuntimeError("Post-decryption verification failed; output PDF still requires a password.")
 
 
 def main():
@@ -41,15 +52,15 @@ def main():
         print("Invalid choice.")
         return
 
-    jobs = utils.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf")
+    suffix = "_encrypted" if act == "1" else "_decrypted"
+    jobs = utils.prompt_file_jobs("PDF file path: ", (".pdf",), ".pdf", suffix=suffix)
     if not jobs:
         if jobs == []:
             print("No PDF files found.")
         return
 
-    pw = input("Password: ").strip()
+    pw = utils.prompt_password("Password: ", confirm_pw=(act == "1"))
     if not pw:
-        print("Password cannot be empty.")
         return
 
     skip_ex = len(jobs) > 1 and utils.confirm("Skip existing outputs?", default=False)

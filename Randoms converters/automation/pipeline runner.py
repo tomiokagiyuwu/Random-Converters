@@ -230,7 +230,7 @@ def _build_custom_steps() -> list[dict]:
             dpi, q = {"1": (None, 75), "2": (150, 75), "3": (100, 55), "4": (72, 45)}.get(lvl, (150, 75))
             steps.append({"op": "compress", "dpi": dpi, "quality": q, "force_gray": lvl == "4"})
         elif c == "10":
-            pw = input("Password to lock PDF: ").strip()
+            pw = utils.prompt_password("Password to lock PDF: ", confirm_pw=True)
             if pw:
                 steps.append({"op": "encrypt", "password": pw})
         else:
@@ -263,15 +263,39 @@ def main():
                 if rp.suffix.lower() != ".json":
                     rp = rp.with_suffix(".json")
                 rp.parent.mkdir(parents=True, exist_ok=True)
-                rp.write_text(json.dumps({"steps": steps}, indent=2), encoding="utf-8")
+                # Fail-safe: never write plaintext encryption passwords into saved JSON recipes
+                safe_steps = []
+                stripped_pw = False
+                for st in steps:
+                    copy_st = dict(st)
+                    if copy_st.get("op") == "encrypt" and copy_st.get("password"):
+                        copy_st["password"] = ""
+                        stripped_pw = True
+                    safe_steps.append(copy_st)
+                rp.write_text(json.dumps({"steps": safe_steps}, indent=2), encoding="utf-8")
+                if stripped_pw:
+                    print("Notice: Encryption password was omitted from saved JSON (you will be prompted on load).")
                 print("Recipe saved ->", rp)
     elif choice == "6":
         rp = utils.prompt_path("Recipe JSON file path: ")
         if not rp or not rp.is_file():
             print("Recipe JSON file not found.")
             return
-        data = json.loads(rp.read_text(encoding="utf-8-sig"))
+        try:
+            data = json.loads(rp.read_text(encoding="utf-8-sig"))
+        except json.JSONDecodeError as exc:
+            print(f"Error: Invalid recipe JSON: {exc}")
+            return
         steps = data.get("steps", data) if isinstance(data, dict) else data
+        if not isinstance(steps, list) or not all(isinstance(s, dict) and s.get("op") in OP_PKGS for s in steps):
+            print("Error: Recipe JSON contains invalid or unsupported pipeline steps.")
+            return
+        for st in steps:
+            if st.get("op") == "encrypt" and not str(st.get("password", "")).strip():
+                pw = utils.prompt_password("Enter password for 'encrypt' step in recipe: ", confirm_pw=True)
+                if not pw:
+                    return
+                st["password"] = pw
     else:
         print("Invalid choice.")
         return

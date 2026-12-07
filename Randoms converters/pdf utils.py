@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import gc
+import getpass
 import hashlib
 import importlib
 import importlib.util
@@ -100,7 +101,10 @@ def ensure_pkgs(*mods: str) -> bool:
             if mod in sys.modules and sys.modules[mod] is not None:
                 continue
             if importlib.util.find_spec(mod) is None:
-                pkg = PKGS.get(mod, mod)
+                if mod not in PKGS:
+                    print(f"Error: Refusing to auto-install unapproved library '{mod}' (not in PKGS allowlist).")
+                    return False
+                pkg = PKGS[mod]
                 if pkg not in seen_pkgs:
                     seen_pkgs.add(pkg)
                     missing_pkgs.append(pkg)
@@ -223,6 +227,35 @@ def prompt_dir(prompt: str = "Folder path: ", *, must_exist: bool = True) -> Pat
 def confirm(prompt: str, default: bool = False) -> bool:
     ans = input(prompt + (" (Y/n): " if default else " (y/N): ")).strip().lower()
     return default if not ans else ans in ("y", "yes")
+
+
+def prompt_password(
+    prompt: str = "Password: ",
+    *,
+    allow_empty: bool = False,
+    confirm_pw: bool = False,
+) -> str | None:
+    """Prompt for a password without echoing characters; optionally require confirmation."""
+    def _read(msg: str) -> str:
+        try:
+            if sys.stdin.isatty():
+                return getpass.getpass(msg).strip()
+        except Exception:
+            pass
+        return input(msg).strip()
+
+    pw = _read(prompt)
+    if not pw:
+        if allow_empty:
+            return ""
+        print("Password cannot be empty.")
+        return None
+    if confirm_pw:
+        pw2 = _read("Confirm password: ")
+        if pw != pw2:
+            print("Error: Passwords do not match. Operation cancelled.")
+            return None
+    return pw
 
 
 def unique_path(path: Path) -> Path:
@@ -397,11 +430,9 @@ def prompt_file_jobs(
         if not src or not src.is_file() or src.suffix.lower() not in exts:
             print("File not found.")
             return None
-        out = prompt_path(f"Output {out_ext.upper().lstrip('.')} path: ")
+        out = prompt_output_file(f"Output {out_ext.upper().lstrip('.')} path (Enter for auto): ", src, out_ext, suffix)
         if not out:
             return None
-        if out.suffix.lower() != out_ext:
-            out = out / f"{src.stem}{suffix}{out_ext}" if out.is_dir() else out.with_suffix(out_ext)
         return [(src, out)]
     if choice in ("2", "3"):
         src = prompt_dir("Source folder: ")
@@ -422,6 +453,8 @@ def atomic_pdf_save(doc: Any, dst: Path, **save_kwargs) -> None:
     tmp = dst.with_name(f".{dst.stem}_{os.getpid()}_{threading.get_ident()}.tmp.pdf")
     try:
         doc.save(str(tmp), **save_kwargs)
+        if not tmp.is_file() or tmp.stat().st_size == 0:
+            raise RuntimeError("Saved PDF output is empty; aborting to preserve destination.")
         tmp.replace(dst)
     finally:
         pymupdf_mod = sys.modules.get("pymupdf")

@@ -165,7 +165,17 @@ def main() -> None:
             if len(diff[key]) > 8:
                 print(f"  ... and {len(diff[key]) - 8} more")
 
-    mirror = bool(diff["extra"]) and utils.confirm("Delete extra files in destination (exact mirror)?", default=False)
+    mirror = False
+    if diff["extra"]:
+        src_is_empty = not diff["new"] and not diff["modified"] and not diff["same"]
+        if src_is_empty:
+            print(f"\nSafety block: Source folder is EMPTY while destination has {len(diff['extra'])} file(s).")
+            print("Mirror-delete disabled to prevent accidental wipe of destination.")
+        else:
+            mirror = utils.confirm(
+                f"Permanently delete {len(diff['extra'])} extra file(s) in destination (exact mirror)?",
+                default=False,
+            )
     if not utils.confirm("Proceed with sync?", default=True):
         print("Sync cancelled.")
         return
